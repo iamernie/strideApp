@@ -29,7 +29,8 @@
    starting Guest through the page's own flow. EV6: progressPct() and
    signPairs(), the icons and progress on the route sign (Clay, Vista).
    EV7: section 6e, quickPick(), the SPEED / INCLINE preset panel, plus one
-   marked line in adapt() that lets it see the targets.
+   marked line in adapt() that lets it see the targets. EV8: whole-number
+   speed presets, and a "now" line when no preset is the target.
    =========================================================================== */
 (function (global) {
 'use strict';
@@ -2028,17 +2029,19 @@ var QP_MAX_W = 426;
 var qpRaw = null, qpEl = null, qpKind = '', qpSpeed = 0, qpIncline = 0;
 
 function qpHalfUp(v) { return Math.ceil(v * 2 - 1e-9) / 2; }
-function qpHalfDown(v) { return Math.floor(v * 2 + 1e-9) / 2; }
 function qpHalf(v) { return Math.round(v * 2) / 2; }
 
 /**
  * Eight presets for `kind`, in the unit the screen shows (km/h, mph or %).
  * Pure, so it can be tried in a browser console.
  *
- * Speed runs from a slow walk (the board's minimum, and at least 1.0) up to
- * the board's maximum, on a 0.5 grid. The values are packed towards the low
- * end (power 1.6), because walking paces sit close together and running
- * paces do not.
+ * Speed is whole numbers only (EV8, owner: "Instead of 4.5 do 5"). It runs
+ * from a slow walk up to the board's maximum: the board's minimum, but at
+ * least 2 km/h or 1 mph. The values are packed towards the low end (power
+ * 1.6), because walking paces sit close together and running paces do not.
+ * Rounding can make two neighbours equal; each is then pushed one apart, so
+ * the panel still shows eight. A range with fewer than eight whole numbers
+ * shows them all.
  *
  * Incline gives the lowest grade when the deck goes below level, then 0, then
  * even steps up to the top.
@@ -2049,12 +2052,17 @@ function quickPresets(kind, lim, miles) {
   function add(x) { if (out.indexOf(x) < 0) out.push(x); }
   if (kind === 'speed') {
     var k = miles ? MI_PER_KM : 1;
-    var lo = qpHalfUp(Math.max((lim.minKph || 0) * k, 1));
-    var hi = Math.max(lo, qpHalfDown((lim.maxKph || 19) * k));
-    for (i = 0; i < 8; i++) {
-      v = qpHalf(lo + (hi - lo) * Math.pow(i / 7, 1.6));
-      add(Math.min(hi, Math.max(lo, v)));
+    var lo = Math.ceil(Math.max((lim.minKph || 0) * k, miles ? 1 : 2) - 1e-9);
+    var hi = Math.max(lo, Math.floor((lim.maxKph || 19) * k + 1e-9));
+    if (hi - lo < 8) {
+      for (v = lo; v <= hi; v++) out.push(v);
+      return out;
     }
+    for (i = 0; i < 8; i++) {
+      out.push(Math.round(lo + (hi - lo) * Math.pow(i / 7, 1.6)));
+      if (i > 0 && out[i] <= out[i - 1]) out[i] = out[i - 1] + 1;
+    }
+    for (i = 6; i >= 0; i--) if (out[i] >= out[i + 1]) out[i] = out[i + 1] - 1;
     return out;
   }
   var min = lim.minGrade || 0, max = lim.maxGrade || 0, base, n;
@@ -2150,8 +2158,10 @@ function qpOpen(anchor, kind) {
   cap.style.color = pal.dim;
   cap.textContent = kind === 'speed' ? 'SPEED ' + (miles ? 'MPH' : 'KM/H') : 'INCLINE %';
   qpEl.appendChild(cap);
+  var lit = false;
   list.forEach(function (v) {
     var on = Math.abs(v - cur) < 0.05;
+    if (on) lit = true;
     var cell = document.createElement('div');
     cell.style.cssText = 'box-sizing:border-box;width:25%;padding:5px;touch-action:manipulation';
     var face = document.createElement('div');
@@ -2161,10 +2171,20 @@ function qpOpen(anchor, kind) {
     face.style.borderColor = on ? pal.accent : pal.border;
     face.style.color = on ? pal.accent : pal.text;
     if (on) face.style.fontWeight = '600';
-    face.textContent = v.toFixed(1);
+    face.textContent = kind === 'speed' ? String(v) : v.toFixed(1);   // EV8: speed is whole
     cell.appendChild(face);
     qpEl.appendChild(tap(cell, function () { qpApply(kind, v); }));
   });
+  /* EV8: a target between presets (4.5 with whole-number speeds) lights
+     none of them, so the panel says where the target is now. */
+  if (!lit) {
+    var now = document.createElement('div');
+    now.style.cssText = 'width:100%;padding:6px 6px 2px;text-align:center;font-size:18px;' +
+      'letter-spacing:.06em;font-variant-numeric:tabular-nums';
+    now.style.color = pal.dim;
+    now.textContent = 'now ' + cur.toFixed(1);
+    qpEl.appendChild(now);
+  }
   /* Under the readout, inside the 1280 x 800 page. Every page zooms its root
      to fit the screen, and the WebView's rects may or may not include that
      zoom, so the position is measured against the panel itself at 0,0 and

@@ -2,6 +2,16 @@
 
 The fork's own record. Every build that reaches the treadmill gets an entry here, in the same commit that bumps `strideEvVersion` in `console/stride/gradle.properties`. Upstream's own releases stay in `RELEASE_NOTES.md`; this file lists only what the fork adds or changes on top of them. Scheme: the upstream version, then `-EV<n>`; `n` goes up by one per console build.
 
+## 1.0.3-EV8 (2027-01-01)
+
+Base: upstream 1.0.3 (keranm/strideApp) plus the FitPro 2 cold-start fix.
+
+### Added
+- Speaker keep-alive against the amplifier hiss. While the screen is off during a workout (running or paused), STRIDE plays digital silence on one track at the output's native rate, so the audio output never powers down and the treadmill's amplifier always has a live input. No audio focus is taken and the volume is not touched. It stops when the screen turns on, the workout ends or the app closes. The log says "speaker keep-alive started" and "speaker keep-alive stopped (reason)". Settings → Display → "Keep the speakers live when the screen is off (stops the amp hiss)", on by default (`speaker_live`).
+
+### Changed
+- Quick pick: speed presets are whole numbers, in km/h and in mph: 2, 3, 4, 6, 9, 12, 15, 19 km/h or 1, 2, 3, 4, 5, 7, 9, 11 mph on a 0 to 19 km/h board. When the target is between presets (4.5, say), none is outlined and a "now 4.5" line under the presets shows the target. Incline presets are unchanged.
+
 ## 1.0.3-EV7 (2027-01-01)
 
 Base: upstream 1.0.3 (keranm/strideApp) plus the FitPro 2 cold-start fix.

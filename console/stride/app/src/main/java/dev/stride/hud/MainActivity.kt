@@ -37,7 +37,9 @@ import kotlin.concurrent.thread
  * floating workout HUD armed in onStop and removed in onResume/onDestroy (see
  * WorkoutHud), and (EV5) the treadmill's START key on the profile screen
  * starting a Guest session (see PhysicalStart), and (EV7) the fan level
- * following the FitPro 2 board's report in readFan() and fan() (see FanSync). Each change is marked
+ * following the FitPro 2 board's report in readFan() and fan() (see FanSync),
+ * and (EV8) the speaker keep-alive checked in push() and on screen off/on (see
+ * SpeakerKeepAlive). Each change is marked
  * "Fork (ernie/stride)".
  */
 class MainActivity : Activity() {
@@ -498,6 +500,15 @@ class MainActivity : Activity() {
         WorkoutHud(applicationContext, { lastSnap }, { session },
             { cfg.units() == "mi" }, { chosenUi() },
             { cfg.hudCorner() }, { cfg.set(Settings.HUD_CORNER, it) })
+    }
+    // Fork (ernie/stride), EV8: silence on the speaker while the display is off in a workout.
+    private val speaker by lazy { SpeakerKeepAlive(applicationContext) }
+
+    /** Fork (ernie/stride), EV8: start or stop the speaker keep-alive (SpeakerRule). */
+    private fun checkSpeaker(s: Int = session) {
+        val on = cfg.speakerLive()
+        val off = speaker.screenOff
+        speaker.update(SpeakerRule.shouldRun(on, off, s), SpeakerRule.stopReason(on, off, s))
     }
 
     /**
@@ -3094,6 +3105,7 @@ class MainActivity : Activity() {
         // Exported, so it also sees another app closing the pop-ups. It only logs.
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(usbWitness, witness, Context.RECEIVER_EXPORTED)
         else @Suppress("UnspecifiedRegisterReceiverFlag") registerReceiver(usbWitness, witness)
+        speaker.register { checkSpeaker() }   // Fork (ernie/stride), EV8
 
         acquireBoard()
     }
@@ -4426,6 +4438,7 @@ class MainActivity : Activity() {
 
     /** Hand a state snapshot to the page. */
     private fun push(s: Snapshot) {
+        checkSpeaker(s.session)   // Fork (ernie/stride), EV8: workout end and the setting, within one snapshot
         // While the backlight is off at rest, skip 5 Hz WebView repaints to save CPU/GPU.
         if (sleepStage == 2 && (s.session == Session.WELCOME || s.session == Session.SUMMARY)) {
             return
@@ -4884,6 +4897,8 @@ class MainActivity : Activity() {
         unregisterReceiver(timeChanged)
         try { unregisterReceiver(permissionReceiver) } catch (_: IllegalArgumentException) {}
         try { unregisterReceiver(usbWitness) } catch (_: IllegalArgumentException) {}
+        speaker.unregister()              // Fork (ernie/stride), EV8
+        speaker.stop("app closed")
         debugHookReceiver?.let {
             try { unregisterReceiver(it) } catch (_: IllegalArgumentException) {}
             debugHookReceiver = null

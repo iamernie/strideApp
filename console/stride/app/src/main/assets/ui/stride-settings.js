@@ -24,7 +24,8 @@
    Modified in the fork ernie/stride (Apache-2.0 §4b), owner addition
    2027-01-01: the Apps section (which installed apps the Apps panel offers),
    present only when there is an app to list. EV4: Display → Card position,
-   the floating workout HUD's corner. Marked "Fork (ernie/stride)".
+   the floating workout HUD's corner. EV8: Display → keep the speakers live
+   (speaker_live, the amp hiss). Marked "Fork (ernie/stride)".
    =========================================================================== */
 (function (global) {
   'use strict';
@@ -1058,6 +1059,11 @@
       segment('hud_corner', [['top-left', 'Top left'], ['top-right', 'Top right'],
         ['bottom-left', 'Bottom left'], ['bottom-right', 'Bottom right']],
         S.hud_corner || 'top-right')));
+    /* Fork (ernie/stride), EV8: silence on the speaker while the display is off
+       in a workout, so the treadmill's amplifier does not hiss (SpeakerKeepAlive.kt). */
+    g.appendChild(row('Keep the speakers live when the screen is off (stops the amp hiss)',
+      'Plays silence while the screen is off during a workout. Volume is not touched.',
+      toggle('speaker_live', S.speaker_live !== false)));
     sc.appendChild(g);
   }
 

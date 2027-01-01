@@ -36,8 +36,9 @@ import org.json.JSONObject
  * database to maintain.
  *
  * Modified in the fork ernie/stride (Apache-2.0 §4b): `hidden_apps`, the apps
- * kept off the Apps panel, and `hud_corner`, the floating HUD's corner,
- * marked "Fork (ernie/stride)".
+ * kept off the Apps panel, `hud_corner`, the floating HUD's corner, and (EV8)
+ * `speaker_live`, the speaker keep-alive (SpeakerKeepAlive), marked
+ * "Fork (ernie/stride)".
  */
 class Settings(context: Context) {
 
@@ -101,6 +102,10 @@ class Settings(context: Context) {
         // --- workout HUD (Fork (ernie/stride), EV4) ---
         /** Corner of the floating HUD: "top-left" | "top-right" | "bottom-left" | "bottom-right". */
         const val HUD_CORNER = "hud_corner"
+
+        // --- speaker keep-alive (Fork (ernie/stride), EV8) ---
+        /** Play silence while the display is off in a workout, so the amp does not hiss. */
+        const val SPEAKER_LIVE = "speaker_live"
 
         /**
          * How fast a guided walk may move the deck, as three named presets
@@ -443,6 +448,11 @@ class Settings(context: Context) {
     /** Written by Settings → Display → Card position and by the HUD's drag snap. */
     fun hudCorner(): String = HudCorner.parse(prefs.getString(HUD_CORNER, HudCorner.DEFAULT))
 
+    // --- speaker keep-alive (Fork (ernie/stride), EV8) ---------------------------
+
+    /** Settings → Display; on unless turned off. Read on every snapshot. */
+    fun speakerLive(): Boolean = prefs.getBoolean(SPEAKER_LIVE, true)
+
     // --- the whole thing, for the settings screen ------------------------------
 
     /**
@@ -493,6 +503,7 @@ class Settings(context: Context) {
         .put(PHONE_LINK, phoneLink())
         .put(HIDDEN_APPS, JSONArray(hiddenApps()))   // Fork (ernie/stride)
         .put(HUD_CORNER, hudCorner())                // Fork (ernie/stride)
+        .put(SPEAKER_LIVE, speakerLive())            // Fork (ernie/stride), EV8
 
     /**
      * Save one value, typed by what the key expects rather than by what
@@ -504,7 +515,8 @@ class Settings(context: Context) {
         val e = prefs.edit()
         when (key) {
             ALLOW_GUEST, HA_ENABLED, MQTT_TLS, COACH_ON, COACH_REMOTE,
-            COACH_MILESTONES, CLOCK_24, KEEP_AWAKE, PHONE_LINK ->
+            COACH_MILESTONES, CLOCK_24, KEEP_AWAKE, PHONE_LINK,
+            SPEAKER_LIVE ->   // Fork (ernie/stride), EV8
                 e.putBoolean(key, value == "true" || value == "1")
 
             MQTT_PORT, WARMUP_MIN, COOLDOWN_MIN, OPEN_LAP_MIN, SLEEP_MIN ->
