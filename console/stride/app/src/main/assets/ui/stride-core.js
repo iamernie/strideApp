@@ -23,7 +23,8 @@
    panel, with its stub answers and its STRIDE export, each marked "Fork".
    Owner addition 2027-01-01: the panel lists only apps not hidden in
    Settings → Apps. Owner addition 2027-01-01: the profile screen's version
-   line (#verLine), filled in the same DOMContentLoaded block.
+   line (#verLine), filled in the same DOMContentLoaded block. Owner addition
+   2027-01-01: the Apps panel takes the theme's colours, radius and font.
    =========================================================================== */
 (function (global) {
 'use strict';
@@ -1766,10 +1767,17 @@ if (typeof document !== 'undefined') {
    ---------------------------------------------------------------------------
    The other apps on the console, one tap away: `btnApps` on the profile screen
    and `btnAppsLive` in the workout bar, in every theme. Built like the board
-   panel above, colourless with inline styles, so it does not pick a side
-   between the accents. The list is whatever is installed; Kotlin filters it
-   (see AppList.kt). A workout keeps running behind the app that opens, held
-   by the keep-alive service (KeepAliveService.kt).
+   panel above, with inline styles. The list is whatever is installed; Kotlin
+   filters it (see AppList.kt). A workout keeps running behind the app that
+   opens, held by the keep-alive service (KeepAliveService.kt).
+
+   Themed (owner 2027-01-01): colours come from the page's own :root custom
+   properties, read with getComputedStyle when the panel opens. The themes name
+   them differently, so each colour is the first candidate the page defines
+   (APPS_VARS); a missing one keeps the old neutral value (APPS_NEUTRAL, which
+   is exactly the colourless panel this used to be). The font is the page's
+   body font. The corner radius is not a variable in any page, so it is a
+   table (APPS_RADIUS), the same numbers as HudTheme in WorkoutHud.kt.
 
    Rows answer on lift, not on touchstart like `tap`: the list scrolls, and a
    finger that drags it must not open whatever it landed on.
@@ -1777,15 +1785,50 @@ if (typeof document !== 'undefined') {
 
 var appsPanel = null;
 
+/* First present name wins. `base` sits under `surface`, so a translucent
+   surface (ember --panel, vista --glass) is drawn over the theme's own
+   background rather than over whatever screen the panel covers. */
+var APPS_VARS = {
+  text: ['--ink'],
+  dim: ['--dim', '--ink-dim'],
+  surface: ['--panel', '--card', '--glass', '--bg-1'],
+  base: ['--bg', '--bg-0', '--paper', '--dock'],
+  accent: ['--accent', '--coral', '--amber'],
+  border: ['--line', '--rule', '--track-line']
+};
+var APPS_NEUTRAL = {
+  text: '#d6d1cb', dim: '#a39c93', surface: '#100f0e', base: '#100f0e',
+  accent: '#4d4841', border: '#2a2724'
+};
+/* Page px: clay .sum .card, cluster .sum .grid .cell, daylight .card,
+   ember .card, original .card, pacer .tele .cell, vista .panel. */
+var APPS_RADIUS = { clay: 30, cluster: 10, daylight: 10, ember: 3, original: 14, pacer: 14, vista: 20 };
+
+function appsPalette() {
+  var out = {}, root = null, body = null;
+  try { root = global.getComputedStyle(document.documentElement); } catch (e) { root = null; }
+  try { body = global.getComputedStyle(document.body); } catch (e) { body = null; }
+  Object.keys(APPS_VARS).forEach(function (k) {
+    var v = '', names = APPS_VARS[k];
+    for (var i = 0; root && i < names.length && !v; i++) v = root.getPropertyValue(names[i]).trim();
+    out[k] = v || APPS_NEUTRAL[k];
+  });
+  out.radius = APPS_RADIUS[currentUi()] || 0;
+  out.font = body ? body.fontFamily : '';
+  out.weight = body ? body.fontWeight : '200';
+  return out;
+}
+
 function closeApps() {
   if (appsPanel) appsPanel.style.display = 'none';
   suppress(400);
 }
 
-function appRow(app) {
+function appRow(app, pal) {
   var row = document.createElement('div');
   row.style.cssText = 'display:flex;align-items:center;padding:10px 32px;' +
     'border-bottom:1px solid #2a2724;touch-action:pan-y';
+  row.style.borderBottomColor = pal.border;
   var img = document.createElement('img');
   img.style.cssText = 'width:64px;height:64px;flex:none';
   if (app.icon) img.src = app.icon;
@@ -1827,6 +1870,11 @@ function openApps() {
       'font-weight:200;z-index:79';
     document.body.appendChild(appsPanel);
   }
+  var pal = appsPalette();
+  appsPanel.style.background = 'linear-gradient(' + pal.surface + ',' + pal.surface + '),' + pal.base;
+  appsPanel.style.color = pal.text;
+  if (pal.font) appsPanel.style.fontFamily = pal.font;
+  appsPanel.style.fontWeight = pal.weight || '200';
   appsPanel.innerHTML = '';
   /* Only the apps not hidden in Settings → Apps (owner addition 2027-01-01). */
   var shown = list.filter(function (app) { return !app.hidden; });
@@ -1836,10 +1884,11 @@ function openApps() {
   if (!shown.length) {
     var none = document.createElement('div');
     none.style.cssText = 'padding:60px 32px;text-align:center;font-size:26px;color:#a39c93';
+    none.style.color = pal.dim;
     none.textContent = allHidden ? 'No apps. Choose them in Settings.' : 'No apps to show.';
     rows.appendChild(none);
   }
-  shown.forEach(function (app) { rows.appendChild(appRow(app)); });
+  shown.forEach(function (app) { rows.appendChild(appRow(app, pal)); });
   appsPanel.appendChild(rows);
   var foot = document.createElement('div');
   foot.style.cssText = 'display:flex;justify-content:center;padding:18px 0';
@@ -1847,6 +1896,8 @@ function openApps() {
     var b = document.createElement('div');
     b.style.cssText = 'margin:0 14px;padding:0 46px;height:84px;line-height:84px;' +
       'font-size:19px;letter-spacing:.22em;border:1px solid #4d4841;touch-action:manipulation';
+    b.style.borderColor = pal.accent;
+    b.style.borderRadius = pal.radius + 'px';
     b.textContent = label;
     foot.appendChild(tap(b, fn));
   }

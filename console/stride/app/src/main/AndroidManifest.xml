@@ -54,7 +54,10 @@
          foreground service (KeepAliveService) and the Apps panel's launcher
          query. targetSdk 28: no foregroundServiceType, and <queries> is not
          required yet; it is declared so the list stays right if the target
-         ever moves. See docs/design/launcher-fgs.md. -->
+         ever moves. See docs/design/launcher-fgs.md.
+         Also in the fork: SYSTEM_ALERT_WINDOW above now does draw over other
+         apps, the floating workout HUD (WorkoutHud) while a workout runs
+         behind another app; no new permission. See that doc, §6. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <queries>
         <intent>

@@ -1,0 +1,33 @@
+# Changelog for the console builds (ernie/stride)
+
+The fork's own record. Every build that reaches the treadmill gets an entry here, in the same commit that bumps `strideEvVersion` in `console/stride/gradle.properties`. Upstream's own releases stay in `RELEASE_NOTES.md`; this file lists only what the fork adds or changes on top of them. Scheme: the upstream version, then `-EV<n>`; `n` goes up by one per console build.
+
+## 1.0.3-EV3 (2027-01-01)
+
+Base: upstream 1.0.3 (keranm/strideApp) plus the FitPro 2 cold-start fix.
+
+### Added
+- Floating workout HUD over other apps: speed, incline, distance, heart rate (a dash with no strap), RETURN to STRIDE, collapse to a round button showing the speed; the state is remembered across workouts. It shows only while another app is in front and the workout is running or paused (PAUSED replaces the speed). Follows the selected theme, card background about 88 percent opaque.
+- The Apps panel takes the selected theme's colours (text, dim text, surface, accent, border) instead of the neutral grey; layout unchanged.
+
+## 1.0.3-EV2 (2027-01-01, installed)
+
+Base: upstream 1.0.3 plus the FitPro 2 cold-start fix.
+
+### Changed
+- Clay and Vista: the workout bar is re-spaced to fit an APPS key (between +INCLINE and FAN), so apps can be launched mid-workout on those themes too; the other keys are narrower (Clay 196/150 px to 176/124 px, Vista 176/138/190 to 150/118/164).
+
+## 1.0.3-EV1 (2027-01-01)
+
+Base: upstream 1.0.3 plus the FitPro 2 cold-start fix. First build signed with the fork's persistent debug key (the data was carried over by hand from the throwaway-signed build).
+
+### Added
+- App launcher: an APPS button on the profile screen of all seven themes and on the workout bar of five (Clay and Vista came in EV2), opening a panel of the installed apps. System and iFIT packages are filtered out; nothing is hardcoded.
+- Selectable apps: Settings gets an Apps section with a switch per installed app; the hidden list is saved with the other settings and survives restarts. "RESET every setting" clears it.
+- Keep-alive foreground service while a workout runs behind another app, with a "Workout running, tap to return" notification; started when STRIDE leaves the front with the belt moving, stopped on return and once the belt rests, never on a pause.
+- Version line: `1.0.3-EV<n>` from `strideEvVersion`, shown on the profile screen of every theme and in Settings, About.
+- Fork build pipeline: `console` branch, fork-only `debug build` workflow on the mirror, one persistent debug key held as a repository secret, so updates install in place and keep the app data.
+
+### Changed
+- Settings rail buttons shrink from 66 to 60 px when the Apps section is present (ten entries did not fit at 66).
+- Rows in the Apps panel open on finger lift so the list can scroll.

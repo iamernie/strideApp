@@ -1,6 +1,6 @@
 # Fork rules (stride, fork of keranm/strideApp for the NordicTrack T10 console)
 
-Read this before any change in this fork. Design of the current fork features: `design/launcher-fgs.md`.
+Read this before any change in this fork. Design of the current fork features (app launcher, keep-alive service, floating workout HUD): `design/launcher-fgs.md`.
 
 ## What this is
 
@@ -26,4 +26,5 @@ A private fork of STRIDE (Apache-2.0, github.com/keranm/strideApp), the replacem
 - Upstream (keranm) is read-only: no PR, issue, comment or push from this fork without the owner's explicit per-action OK.
 - Minimal diff: keep upstream code in place, gate behaviour with small ifs, put fork code in new files, and give every modified upstream file a visible change notice (Apache-2.0 modified-files clause).
 - Automation and assistants do not commit, push, tag or create releases: the operator does. No Co-Authored-By trailers or any tool attribution in commits or code.
+- Every build that reaches the treadmill bumps `strideEvVersion` in `console/stride/gradle.properties` and adds its entry to `docs/CHANGELOG.md` in the same commit.
 - The console's app data is the owner's: nothing in this repo may reset it (an uninstall resets it; a same-key `adb install -r` keeps it).

@@ -33,8 +33,9 @@ import kotlin.concurrent.thread
  *
  * Modified in the fork ernie/stride (Apache-2.0 §4b): the Apps panel bridge
  * (`apps()`, `launchApp()`, see AppList) and the keep-alive foreground service
- * around the lifecycle and the session ends (see KeepAliveService). Each change
- * is marked "Fork (ernie/stride)".
+ * around the lifecycle and the session ends (see KeepAliveService), and the
+ * floating workout HUD armed in onStop and removed in onResume/onDestroy (see
+ * WorkoutHud). Each change is marked "Fork (ernie/stride)".
  */
 class MainActivity : Activity() {
 
@@ -489,6 +490,11 @@ class MainActivity : Activity() {
     @Volatile private var sleepStage = 0
     private val mainHandler by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
     private val deepSleepRunnable = Runnable { enterDeepSleep() }
+    // Fork (ernie/stride): the floating workout HUD over other apps (WorkoutHud).
+    private val hud by lazy {
+        WorkoutHud(applicationContext, { lastSnap }, { session },
+            { cfg.units() == "mi" }, { chosenUi() })
+    }
 
     /**
      * When Home Assistant TTS is active, hold the HUD ribbon briefly so the
@@ -3211,6 +3217,7 @@ class MainActivity : Activity() {
         }
         // Fork (ernie/stride): back in front, nothing to keep alive.
         KeepAliveService.stop(this)
+        hud.disarm()   // Fork (ernie/stride)
         if (!running) acquireBoard()
     }
 
@@ -3222,6 +3229,8 @@ class MainActivity : Activity() {
     override fun onStop() {
         super.onStop()
         if (Session.isMoving(session)) KeepAliveService.start(this)
+        // Fork (ernie/stride): the floating HUD, also over a paused workout.
+        if (HudState.isWorkout(session)) hud.arm()
     }
 
     /**
@@ -4829,6 +4838,7 @@ class MainActivity : Activity() {
         running = false
         // Fork (ernie/stride)
         if (KeepAliveService.started) KeepAliveService.stop(this)
+        hud.disarm()
         phoneLink.stop()
         pairDialog?.dismiss()
         mainHandler.removeCallbacks(deepSleepRunnable)

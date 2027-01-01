@@ -1,4 +1,4 @@
-# Fork design: app launcher + foreground service
+# Fork design: app launcher + foreground service + workout HUD
 
 Owner decision 2027-01-01 (Ernie: "Have Claude build them", "this should become an official project on the development server").
 Status: design, awaiting the plan pass. Lives in the fork only; may be offered upstream later (upstream is read-only until then).
@@ -52,3 +52,28 @@ Not in this build: media follow (belt pause pauses the video), the course view a
 6. Force-stop STRIDE during a moving session: the service dies with the process, the board stops the belt (its watchdog).
 
 Display rules while testing: never send KEYCODE_SLEEP or KEYCODE_WAKEUP with STRIDE in front; a black screen is cured by `adb reboot`.
+
+Owner change 2027-01-01: the Apps panel (§2) is no longer colourless. It takes the page's own colours from its `:root` custom properties at open time (first present of each candidate list: text `--ink`; dim `--dim`, `--ink-dim`; surface `--panel`, `--card`, `--glass`, `--bg-1` over base `--bg`, `--bg-0`, `--paper`, `--dock`; accent `--accent`, `--coral`, `--amber`; border `--line`, `--rule`, `--track-line`), the body font, and a per-theme corner radius. A missing variable keeps the old neutral value. Layout, rows, icons and the lift-to-open behaviour are unchanged; Settings → Apps is untouched.
+
+## 6. Workout HUD (owner ask 2027-01-01)
+
+A floating card over other apps while a workout runs behind them: speed, incline, distance, heart rate, RETURN, and a collapse button.
+
+- New file `WorkoutHud.kt`: `HudFormat` (pure text), `HudState` (pure show rule and collapse), `HudTheme` (static palette per theme), and `WorkoutHud`, a plain `android.widget` tree added with `WindowManager.addView` as `TYPE_APPLICATION_OVERLAY`, `FLAG_NOT_FOCUSABLE | FLAG_NOT_TOUCH_MODAL | FLAG_LAYOUT_NO_LIMITS`, `WRAP_CONTENT`, top-end. Only the card's bounds take touches; swipes, keys and the remote stay with the app underneath. Nothing is drawn without `Settings.canDrawOverlays` (SYSTEM_ALERT_WINDOW, granted by `tools/unchain.sh`).
+- Values: `MainActivity.lastSnap`, the Snapshot the page renders. Speed is `Snapshot.speed` (the setpoint), incline `Snapshot.incline`, distance `Snapshot.distance` (km/mi, 2 decimals), heart rate `Snapshot.pulse`; no reading (no strap, no grips) shows "—". Units follow Settings → units.
+- Show rule: armed in `onStop` when the session is a workout (warm-up, running, cool-down or paused); removed in `onResume` and `onDestroy`. A 1 s main-thread tick re-reads the session: **paused shows PAUSED in place of the speed, RETURN still works** (owner ruling 2027-01-01); summary and welcome (home, idle) remove it and stop the tick.
+- RETURN: `startActivity(MainActivity, NEW_TASK | SINGLE_TOP | REORDER_TO_FRONT)` from the application context, the notification's intent plus reorder; allowed from the background by SYSTEM_ALERT_WINDOW.
+- Collapse: "–" folds the card to a 56 dp round button showing the speed ("II" when paused); a tap unfolds it. Remembered across workouts in the private preferences file `stride_hud` (key `collapsed`).
+- Theme (owner steering 2027-01-01): the card follows `chosenUi()` through a static table in `HudTheme` copied from each page's `:root` variables (card, text, dim, accent, border, radius), the card at alpha 0xE0 (≈0.88), text opaque. Unknown theme: the neutral dark card.
+- Display rules: the window exists only while STRIDE is not in front, sends no key events, and does not touch MainActivity's window, brightness or keep-screen-on.
+
+Test list (console on, nobody on the belt, belt at 2 km/h):
+
+7. Start a workout, Apps → Moonfin: the card at top-end in the chosen theme's colours, speed/incline/distance, "—" for heart rate with no strap.
+8. Swipe and tap Moonfin outside the card, use the remote: Moonfin responds; the card never takes focus.
+9. "–" collapses; end the workout, start another, go to Moonfin: still collapsed. Tap expands.
+10. RETURN: STRIDE in its previous state, no black screen, the card gone.
+11. Pause (or pull the safety key) while in Moonfin: the card stays, PAUSED in place of the speed, RETURN works.
+12. Finish the workout from STRIDE, then open Moonfin: no card.
+13. Revoke overlay with appops: no card, no crash; the notification still works.
+14. Each of the 7 themes: the Apps panel and the card take that theme's colours.
