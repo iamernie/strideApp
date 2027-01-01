@@ -25,6 +25,8 @@
    Settings → Apps. Owner addition 2027-01-01: the profile screen's version
    line (#verLine), filled in the same DOMContentLoaded block. Owner addition
    2027-01-01: the Apps panel takes the theme's colours, radius and font.
+   EV5: physicalStart(), the treadmill's START key on the profile screen
+   starting Guest through the page's own flow.
    =========================================================================== */
 (function (global) {
 'use strict';
@@ -949,7 +951,35 @@ function flow(onStep) {
       return f;
     }
   };
+  lastFlow = f;   // Fork (ernie/stride), EV5: see physicalStart()
   return f;
+}
+
+/* Fork (ernie/stride), EV5: the treadmill's own START key on the "Who's up?"
+   screen (owner 2027-01-01). Kotlin asks this only with no session and the
+   screen awake (PhysicalStart.kt). It does exactly what a tap on the Guest tile
+   and then the casual start does, through the page's own path: the theme's
+   flow (setProfile → Stride.setWalker, setControl('casual') → commit →
+   Stride.choose), or, in Original, which keeps its own picker, the hook that
+   page registers (strideGuestStart). Guest is started only if the profile
+   screen offers it: profiles() is the same list the tiles are drawn from, so
+   allow_guest is respected the way the screen respects it. Answers 'guest',
+   'noguest', 'notprofile' or 'nopage', which Kotlin logs. */
+var lastFlow = null;
+
+function physicalStart() {
+  /* Settings or the Apps panel over the profile screen: not "on" it. */
+  if (global.STRIDE_SETTINGS && global.STRIDE_SETTINGS.isOpen()) return 'notprofile';
+  if (appsPanel && appsPanel.style.display !== 'none') return 'notprofile';
+  if (profiles().indexOf('Guest') < 0) return 'noguest';
+  if (lastFlow) {
+    if (lastFlow.step !== 'profile') return 'notprofile';
+    lastFlow.setProfile('Guest');
+    lastFlow.setControl('casual');
+    return 'guest';
+  }
+  if (typeof global.strideGuestStart === 'function') return global.strideGuestStart();
+  return 'nopage';
 }
 
 /* ---- the route picker's two extra buttons ----------------------------------
@@ -2182,6 +2212,7 @@ global.STRIDE = {
   wakeStep: wakeStep,
   boardTrouble: boardTrouble,
   openApps: openApps,   // Fork (ernie/stride)
+  physicalStart: physicalStart,   // Fork (ernie/stride), EV5
   sleepMs: sleepMs,
   setDeepSleep: setDeepSleep,
 

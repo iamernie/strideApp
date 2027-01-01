@@ -71,6 +71,14 @@ class WorkoutHudTest {
         assertEquals(HudTheme.NEUTRAL, HudTheme.of(null))
     }
 
+    @Test fun `a column is never narrower than its widest text plus padding, nor 44 dp`() {
+        // "bpm" and "HEART" at 12 sp measure well under 44 px: the floor wins.
+        assertEquals(44, HudFormat.columnMinWidth(listOf(22.4f, 38.9f), 4, 44))
+        // A wider text: ceil(50.2) = 51, +2 antialiasing, +4 padding each side.
+        assertEquals(61, HudFormat.columnMinWidth(listOf(22.4f, 50.2f), 4, 44))
+        assertEquals(44, HudFormat.columnMinWidth(emptyList(), 4, 44))
+    }
+
     @Test fun `corner parse keeps the four names and defaults to top-right`() {
         HudCorner.ALL.forEach { assertEquals(it, HudCorner.parse(it)) }
         assertEquals("top-right", HudCorner.parse(null))

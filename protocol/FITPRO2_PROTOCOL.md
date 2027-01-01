@@ -230,6 +230,18 @@ the calories unit, and the fan's encoding. Speed and incline are km/h and
 percent, distance is metres, and `PAUSED` stops the belt (all HARDWARE). iFit seems to refuse target speeds below 0.5 km/h rather than stop by
 writing 0 (INFERRED, from a garbled part of the decompile).
 
+> **Fork (ernie/stride), EV5 (2027-01-01): the fan enum is a guess, under test
+> on hardware.** STRIDE writes `FAN_STATE` (129) as the fan tile's level: **0
+> off, 1 low, 2 medium, 3 high** (the owner's brief named 0 off, 1 low, 2 high;
+> the tile offers three speeds, so 3 is sent for the third). The tile's AUTO
+> has no value and is not sent. `FitPro2.write` builds 129 only as 0, 1, 2 or 3.
+> FitPro 2 has no read request, so the value is read back by subscribing to
+> 129 (where advertised): after a write the log reads `fp2: fan level N
+> written, board reads M`, a refusal `fp2: fan level N board refused: <reason>`,
+> and a change the board makes itself (a console fan key, if it has one)
+> `fp2: fan state from board: M`. Until a console run confirms which values
+> make the fan blow and how hard, treat 129's encoding as unknown.
+
 ---
 
 ## Worked examples

@@ -77,6 +77,17 @@ object HudFormat {
 
     /** Zero is "no reading", never "no pulse" (MainActivity.pulseNow). */
     fun pulse(bpm: Int): String = if (bpm > 0) bpm.toString() else NONE
+
+    /**
+     * Fork (ernie/stride), EV5: a column's minimum width, px: its widest text
+     * (measured in its own size), rounded up, plus 1 px either side for
+     * antialiasing, plus the column's padding each side, and never under
+     * [floorPx] (44 dp).
+     */
+    fun columnMinWidth(textWidthsPx: List<Float>, paddingPx: Int, floorPx: Int): Int {
+        val widest = kotlin.math.ceil(textWidthsPx.maxOrNull() ?: 0f).toInt()
+        return maxOf(widest + 2 + 2 * paddingPx, floorPx)
+    }
 }
 
 /** When the HUD shows and what the collapse does. Pure: JVM-tested. */
@@ -571,6 +582,14 @@ class WorkoutHud(
         val dist = cell("DISTANCE", "km"); distV = dist.second; distU = dist.third
         // Same shape as the others (EV4): a dash until a strap reads, unit always bpm.
         val hr = cell("HEART", "bpm"); hrV = hr.second
+        // EV5: "bpm" was cut on its left on the console. The column is never
+        // narrower than its widest small text, measured in that text size.
+        val unitPaint = hr.third.paint
+        val labelPaint = (hr.first.getChildAt(0) as TextView).paint
+        hr.first.minimumWidth = HudFormat.columnMinWidth(
+            listOf(unitPaint.measureText("bpm"), labelPaint.measureText("HEART")),
+            px(4), px(44))
+        hr.third.minWidth = kotlin.math.ceil(unitPaint.measureText("bpm")).toInt() + 2
         // Each column its content's width plus an equal share of what is left.
         listOf(sp, inc, dist, hr).forEach {
             row.addView(it.first, LinearLayout.LayoutParams(
@@ -580,24 +599,38 @@ class WorkoutHud(
         body.addView(row, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
-        val buttons = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
-        buttons.addView(text("RETURN", 16f, p.accent, bold = true).apply {
+        // EV5: RETURN's right cap was clipped on the console. RETURN now takes
+        // exactly the width left after a 12 dp gap and the fixed 56 dp chevron
+        // circle; the pill is its own background, so it is never wider than
+        // the view, and the label sits inside its padding on one line.
+        val buttons = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        buttons.addView(one(text("RETURN", 16f, p.accent, bold = true)).apply {
             gravity = Gravity.CENTER
             letterSpacing = 0.2f
+            minWidth = 0
+            minimumWidth = 0
+            setPadding(px(12), 0, px(12), 0)
             background = rounded(0, p.radiusDp.coerceAtMost(28), p.accent)
             isClickable = true
             setOnClickListener { returnToStride() }
-        }, LinearLayout.LayoutParams(0, px(56), 1f))
+        }, LinearLayout.LayoutParams(0, px(56), 1f).apply { marginEnd = px(12) })
         // EV4: a chevron toward the screen edge, not a minus ("remove").
+        // EV5: a fixed-size circle.
         val fold = text(HudCorner.chevron(placed), 30f, p.text, bold = true).apply {
             gravity = Gravity.CENTER
-            background = rounded(0, p.radiusDp.coerceAtMost(28), p.border)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setStroke(px(1).coerceAtLeast(1), p.border)
+            }
             isClickable = true
             contentDescription = "Collapse"
             setOnClickListener { setCollapsed(HudState.toggle(collapsed)) }
         }
         chevronV = fold
-        buttons.addView(fold, LinearLayout.LayoutParams(px(56), px(56)).apply { marginStart = px(10) })
+        buttons.addView(fold, LinearLayout.LayoutParams(px(56), px(56)))
         body.addView(buttons, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = px(12) })

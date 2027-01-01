@@ -14,6 +14,11 @@ import android.util.Log
  *
  * The board pushes values once subscribed, so this keeps the latest of each and
  * every [cycle] reports the whole picture, the way a FitPro 1 reply would.
+ *
+ * Modified in the fork ernie/stride (Apache-2.0 §4b), EV5: the fan tile's level
+ * is written to FAN_STATE (129) and read back, FAN_STATE is subscribed where
+ * advertised, and a physical key press is handed to the poll loop
+ * ([takeKey]). Marked "Fork (ernie/stride)".
  */
 class FitPro2Board(
     private val conn: FitProConnection,
@@ -38,7 +43,25 @@ class FitPro2Board(
             FitPro2.Id.DISTANCE, FitPro2.Id.RUNNING_TIME,
             FitPro2.Id.PULSE, FitPro2.Id.CURRENT_CALORIES,
             FitPro2.Id.KEY_COOKED, FitPro2.Id.IDLE_SYSTEM_MODE_LOCK,
+            // Fork (ernie/stride), EV5: the fan, so a write can be read back
+            // and the console's own fan key shows in the log. Filtered like
+            // the rest: absent if the board does not advertise it.
+            FitPro2.Id.FAN_STATE,
         )
+
+        /**
+         * Fork (ernie/stride), EV5: the fan tile's level (MainActivity.fanState,
+         * stride-core.js FAN_NAMES: 0 OFF, 1 LOW, 2 MEDIUM, 3 HIGH, 4 AUTO) as a
+         * FAN_STATE value, or null when there is none to send. 0-3 go through
+         * as they are: the lowest level writes 0, each higher one the next
+         * whole number. AUTO has no known FitPro 2 value and is not guessed.
+         * The encoding itself is a guess under hardware test
+         * (protocol/FITPRO2_PROTOCOL.md).
+         */
+        fun fanValue(level: Double): Int? {
+            val n = level.toInt()
+            return if (level == n.toDouble() && n in 0..3) n else null
+        }
 
         /**
          * Read-only extras for the one-time cold-start dump, in priority order:
@@ -76,7 +99,16 @@ class FitPro2Board(
     private var features = emptySet<Int>()
     private var lastFrameMs = 0L
     private var lastKey = 0
+    /** Fork (ernie/stride), EV5: AUTO not sent, logged once. */
     private var fanWarned = false
+    /** Fork (ernie/stride), EV5: FAN_STATE events seen, so a read-back knows a new one came. */
+    private var fanEvents = 0
+    /** Our own fan write is in flight: its echo is not "from the board". */
+    private var fanWriting = false
+    /** Ids subscribed at setup, so the read-back knows whether to wait for one. */
+    private var subscribed = emptySet<Int>()
+    /** The latest physical key press not yet handed to the poll loop; 0 for none. */
+    @Volatile private var keyPressed = 0
     private var lastError = ""
     private var dumped = false
     private var lockClearOffLogged = false
@@ -133,6 +165,7 @@ class FitPro2Board(
             collect(2000) { batch.all { values.containsKey(it) } }
         }
         Log.i(TAG, "fp2: subscribed, ${values.size} values in hand")
+        subscribed = (main + extra).toSet()   // Fork (ernie/stride)
         logColdStartDump((main + extra).toSet())
         return values.isNotEmpty()
     }
@@ -226,8 +259,21 @@ class FitPro2Board(
         speedThroughState(writes, minKph, floor)?.let { return it }
         writes?.forEach { (field, value) ->
             val (id, v) = translateWrite(field, value, minKph) ?: return@forEach
-            if (!conn.send(FitPro2.write(id, v))) return Result.Rejected("fp2 write did not go")
-            awaitWrite(id)?.let { return Result.Rejected(it) }
+            // Fork (ernie/stride), EV5: note the fan events so far, so the
+            // read-back can tell the answer to this write from an older one.
+            val fan = id == FitPro2.Id.FAN_STATE
+            val fanSeen = fanEvents
+            if (fan) fanWriting = true
+            try {
+                if (!conn.send(FitPro2.write(id, v))) return Result.Rejected("fp2 write did not go")
+                awaitWrite(id)?.let {
+                    if (fan) Log.w(TAG, "fp2: fan level ${v.toInt()} board refused: $it")
+                    return Result.Rejected(it)
+                }
+                if (fan) fanReadBack(v.toInt(), fanSeen)
+            } finally {
+                if (fan) fanWriting = false
+            }
         }
         if (starting) {
             if (!conn.send(FitPro2.write(FitPro2.Id.TARGET_KPH, floor))) return Result.Rejected("fp2 write did not go")
@@ -321,11 +367,14 @@ class FitPro2Board(
                     null
                 } else FitPro2.Id.WORKOUT_STATE to state.toFloat()
             }
+            // Fork (ernie/stride), EV5: the fan tile's level as FAN_STATE. The
+            // encoding is a guess under hardware test; see [fanValue].
             FitPro.Field.FAN_STATE, FitPro.Field.FAN_SPEED -> {
-                // The fan's FitPro 2 encoding is not known yet, and guessing
-                // costs nothing but a fan that stays as it is.
-                if (!fanWarned) { fanWarned = true; Log.i(TAG, "fp2: fan control not mapped yet — ignored") }
-                null
+                val f = fanValue(value)
+                if (f == null) {
+                    if (!fanWarned) { fanWarned = true; Log.i(TAG, "fp2: fan level ${value.toInt()} (AUTO) has no FitPro 2 value — not sent") }
+                    null
+                } else FitPro2.Id.FAN_STATE to f.toFloat()
             }
             else -> null
         }
@@ -363,6 +412,38 @@ class FitPro2Board(
         return "fp2 no answer writing $id"
     }
 
+    /**
+     * Fork (ernie/stride), EV5: after an accepted fan write, what the board
+     * says FAN_STATE is now. FitPro 2 has no read request (FitPro2.Req): a
+     * value is read by subscribing, and the board then sends an EVENT when it
+     * changes. So wait up to [WRITE_WAIT_MS] for a FAN_STATE event newer than
+     * [seenBefore]; awaitWrite may already have taken it. Not subscribed (not
+     * advertised): the write result alone.
+     */
+    private fun fanReadBack(level: Int, seenBefore: Int) {
+        if (FitPro2.Id.FAN_STATE !in subscribed) {
+            Log.i(TAG, "fp2: fan level $level written (board does not report FAN_STATE)")
+            return
+        }
+        val until = SystemClock.elapsedRealtime() + WRITE_WAIT_MS
+        while (fanEvents == seenBefore && SystemClock.elapsedRealtime() < until) {
+            conn.receive(50)?.let { take(it) }
+        }
+        val m = values[FitPro2.Id.FAN_STATE]?.toInt()
+        if (fanEvents != seenBefore) Log.i(TAG, "fp2: fan level $level written, board reads $m")
+        else Log.i(TAG, "fp2: fan level $level written, board has not reported it yet (last read ${m ?: "none"})")
+    }
+
+    /**
+     * Fork (ernie/stride), EV5: the latest physical key press since the last
+     * call (KEY_COOKED: 1 STOP, 2 START, ...), or 0. Read by the poll loop.
+     */
+    fun takeKey(): Int {
+        val k = keyPressed
+        keyPressed = 0
+        return k
+    }
+
     /** Fold one packet into what we know. Returns it parsed, for anyone waiting on it. */
     private fun take(raw: ByteArray): FitPro2.Frame? {
         val f = FitPro2.parse(raw) ?: return null
@@ -398,6 +479,13 @@ class FitPro2Board(
             if (id == FitPro2.Id.KEY_COOKED && v.toInt() != lastKey) {
                 lastKey = v.toInt()
                 if (lastKey != 0) Log.i(TAG, "fp2: key $lastKey")
+                if (lastKey != 0) keyPressed = lastKey   // Fork (ernie/stride), EV5
+            }
+            // Fork (ernie/stride), EV5: the fan. Our own write's echo is logged by
+            // fanReadBack; any other change came from the console (its fan key).
+            if (id == FitPro2.Id.FAN_STATE) {
+                fanEvents++
+                if (before != v && !fanWriting) Log.i(TAG, "fp2: fan state from board: ${v.toInt()}")
             }
         } else if (f.type == FitPro2.Resp.ERROR) {
             // Once per distinct error: the board repeats it every ~1.5 s.

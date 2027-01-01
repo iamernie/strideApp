@@ -35,7 +35,9 @@ import kotlin.concurrent.thread
  * (`apps()`, `launchApp()`, see AppList) and the keep-alive foreground service
  * around the lifecycle and the session ends (see KeepAliveService), and the
  * floating workout HUD armed in onStop and removed in onResume/onDestroy (see
- * WorkoutHud). Each change is marked "Fork (ernie/stride)".
+ * WorkoutHud), and (EV5) the treadmill's START key on the profile screen
+ * starting a Guest session (see PhysicalStart). Each change is marked
+ * "Fork (ernie/stride)".
  */
 class MainActivity : Activity() {
 
@@ -3859,6 +3861,8 @@ class MainActivity : Activity() {
             // then put the screen the person just left back for a fifth of a
             // second. One path, one answer to "which screen is this".
             repaint()
+            // Fork (ernie/stride), EV5: the treadmill's START key on the profile screen.
+            fp2?.takeKey()?.takeIf { it != 0 }?.let { physicalKey(it) }
             coachTick(snap)
             speakSummary()
 
@@ -3877,6 +3881,22 @@ class MainActivity : Activity() {
                 }
             }
             Thread.sleep(POLL_MS)
+        }
+    }
+
+    /**
+     * Fork (ernie/stride), EV5: a physical key from a FitPro 2 board. Only
+     * START on an idle console does anything new: the page is asked to choose
+     * Guest and start, through its own tile and start path (see PhysicalStart
+     * and STRIDE.physicalStart in stride-core.js). STOP is left to the path
+     * that already follows the board's own pause.
+     */
+    private fun physicalKey(key: Int) {
+        if (!PhysicalStart.shouldAsk(key, session, stopping, dmk, sleepStage)) return
+        runOnUiThread {
+            web.evaluateJavascript(
+                "(window.STRIDE && STRIDE.physicalStart) ? STRIDE.physicalStart() : 'nopage'"
+            ) { answer -> PhysicalStart.logLine(answer)?.let { Log.i(TAG, it) } }
         }
     }
 

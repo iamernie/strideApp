@@ -13,6 +13,10 @@ package dev.stride.hud
  * board. FitPro 1's length byte lands in FitPro 2's type slot, and a 9-byte
  * FitPro 1 frame reads as BOOTLOADER. Nothing in here builds one, and
  * MainActivity decides which protocol to speak from the product id alone.
+ *
+ * Modified in the fork ernie/stride (Apache-2.0 §4b), EV5: FAN_STATE (129)
+ * joins the write allow-list, as the whole numbers 0 to 3 only. Marked
+ * "Fork (ernie/stride)".
  */
 object FitPro2 {
 
@@ -52,6 +56,11 @@ object FitPro2 {
          */
         const val IDLE_SYSTEM_MODE_LOCK = 103
         const val KEY_COOKED = 109
+        /**
+         * 0x0081, an enum of unknown meaning. Fork (ernie/stride), EV5: written
+         * as the fan tile's level, 0 off to 3 high; a guess under hardware test.
+         */
+        const val FAN_STATE = 129
         const val CURRENT_CALORIES = 202
         const val PULSE = 222
         const val DISTANCE = 252
@@ -76,7 +85,11 @@ object FitPro2 {
      * Plus IDLE_SYSTEM_MODE_LOCK, and only ever as 0: the cold-start lock-out
      * cleared before a belt-starting write (see [Id.IDLE_SYSTEM_MODE_LOCK]).
      */
-    val WRITABLE = setOf(Id.TARGET_KPH, Id.TARGET_GRADE, Id.WORKOUT_STATE, Id.IDLE_SYSTEM_MODE_LOCK)
+    val WRITABLE = setOf(Id.TARGET_KPH, Id.TARGET_GRADE, Id.WORKOUT_STATE, Id.IDLE_SYSTEM_MODE_LOCK,
+        Id.FAN_STATE)   // Fork (ernie/stride), EV5
+
+    /** Fork (ernie/stride), EV5: the only FAN_STATE values [write] will build. */
+    val FAN_VALUES = setOf(0f, 1f, 2f, 3f)
 
     /** SYSTEM_MODE values. 2 is the safety key out ("DMK"), seen on hardware. */
     object SystemMode {
@@ -119,6 +132,10 @@ object FitPro2 {
         // bit, so -0.0 is refused too: exactly 00 00 00 00 goes on the wire.
         require(id != Id.IDLE_SYSTEM_MODE_LOCK || java.lang.Float.floatToIntBits(value) == 0) {
             "FitPro 2 feature $id is only ever written as 0, not $value"
+        }
+        // Fork (ernie/stride), EV5: the fan only as one of its four levels.
+        require(id != Id.FAN_STATE || value in FAN_VALUES) {
+            "FitPro 2 feature $id is only ever written as 0, 1, 2 or 3, not $value"
         }
         val bits = java.lang.Float.floatToIntBits(value)
         return frame(Req.WRITE, byteArrayOf(

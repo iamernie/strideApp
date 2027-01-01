@@ -95,6 +95,35 @@ class FitPro2Test {
         }
     }
 
+    // Fork (ernie/stride), EV5: the fan.
+    @Test fun fan_levels_map_to_fan_state_enum() {
+        // The tile's OFF, LOW, MEDIUM, HIGH go through as 0..3; AUTO and anything else have no value.
+        assertEquals(0, FitPro2Board.fanValue(0.0))
+        assertEquals(1, FitPro2Board.fanValue(1.0))
+        assertEquals(2, FitPro2Board.fanValue(2.0))
+        assertEquals(3, FitPro2Board.fanValue(3.0))
+        assertNull(FitPro2Board.fanValue(4.0))
+        assertNull(FitPro2Board.fanValue(-1.0))
+        assertNull(FitPro2Board.fanValue(1.5))
+    }
+
+    @Test fun fan_state_is_writable_only_as_0_to_3() {
+        // 129 = 0x0081, little-endian; 2.0f is 00 00 00 40.
+        assertArrayEquals(
+            byteArrayOf(0x02, 0x02, 0x06, 0x81.toByte(), 0x00, 0x00, 0x00, 0x00, 0x40, 0x00),
+            FitPro2.write(FitPro2.Id.FAN_STATE, 2f),
+        )
+        for (ok in listOf(0f, 1f, 2f, 3f)) FitPro2.write(FitPro2.Id.FAN_STATE, ok)
+        for (bad in listOf(4f, -1f, 1.5f, -0f)) {
+            try {
+                FitPro2.write(FitPro2.Id.FAN_STATE, bad)
+                throw AssertionError("expected IllegalArgumentException writing 129 = $bad")
+            } catch (e: IllegalArgumentException) {
+                assertTrue(e.message!!.contains("only ever written as 0, 1, 2 or 3"))
+            }
+        }
+    }
+
     @Test fun parse_rejects_wrong_channel_and_short_frames() {
         assertNull(FitPro2.parse(byteArrayOf(0x02, 0x11)))
         assertNull(FitPro2.parse(byteArrayOf(0x04, 0x11, 0x00)))

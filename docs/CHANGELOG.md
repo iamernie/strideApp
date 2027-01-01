@@ -2,6 +2,17 @@
 
 The fork's own record. Every build that reaches the treadmill gets an entry here, in the same commit that bumps `strideEvVersion` in `console/stride/gradle.properties`. Upstream's own releases stay in `RELEASE_NOTES.md`; this file lists only what the fork adds or changes on top of them. Scheme: the upstream version, then `-EV<n>`; `n` goes up by one per console build.
 
+## 1.0.3-EV5 (2027-01-01)
+
+Base: upstream 1.0.3 (keranm/strideApp) plus the FitPro 2 cold-start fix.
+
+### Added
+- FAN on a Gen 7 (FitPro 2) board: the fan tile's OFF, LOW, MEDIUM, HIGH are written to the board's `FAN_STATE` (0x0081) as 0, 1, 2, 3 and read back into the log; AUTO is not sent. The encoding is a guess under hardware test (see protocol/FITPRO2_PROTOCOL.md). `FAN_STATE` is subscribed where the board advertises it, so a console fan key shows in the log.
+- The treadmill's own START key on the "Who's up?" screen starts a Guest workout, through the same page path as tapping Guest and the casual start (warm-up, no coaching, no publishing). Only when Guest is offered on that screen, no workout is running, the safety key is in and the screen is awake. STOP keeps its existing behaviour.
+
+### Changed
+- Floating workout HUD: RETURN keeps its full rounded outline (it takes the width left beside a fixed chevron circle, 12 dp apart), and the HEART column is never narrower than its "bpm" unit. Card width unchanged at 330 dp.
+
 ## 1.0.3-EV4 (2027-01-01)
 
 Base: upstream 1.0.3 (keranm/strideApp) plus the FitPro 2 cold-start fix.
