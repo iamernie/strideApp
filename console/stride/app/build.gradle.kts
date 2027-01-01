@@ -76,6 +76,18 @@ android {
         }
     }
 
+    // Fork (ernie/stride): the console build is signed with one persistent debug key, so
+    // adb install -r keeps the app data across updates. CI restores the key and names it
+    // here; without the variable the Android Plugin's default debug key is used, as upstream.
+    System.getenv("STRIDE_DEBUG_KEYSTORE")?.takeIf { it.isNotBlank() }?.let { forkKey ->
+        signingConfigs.getByName("debug") {
+            storeFile = file(forkKey)
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false

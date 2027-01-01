@@ -31,9 +31,9 @@ jobs:
         env:
           KEYSTORE_B64: ${{ secrets.STRIDE_DEBUG_KEYSTORE }}
         run: |
-          mkdir -p "$HOME/.android"
-          printf '%s' "$KEYSTORE_B64" | base64 -d > "$HOME/.android/debug.keystore"
-          keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | head -n 3
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/stride-debug.keystore"
+          keytool -list -keystore "$RUNNER_TEMP/stride-debug.keystore" -storepass android -alias androiddebugkey | head -n 3
+          echo "STRIDE_DEBUG_KEYSTORE=$RUNNER_TEMP/stride-debug.keystore" >> "$GITHUB_ENV"
 
       - name: Test & build
         working-directory: console/stride
