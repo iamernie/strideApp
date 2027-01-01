@@ -30,6 +30,11 @@ import kotlin.concurrent.thread
  * the `Stride` bridge.
  *
  * The physical safety key remains the stop of record.
+ *
+ * Modified in the fork ernie/stride (Apache-2.0 §4b): the Apps panel bridge
+ * (`apps()`, `launchApp()`, see AppList) and the keep-alive foreground service
+ * around the lifecycle and the session ends (see KeepAliveService). Each change
+ * is marked "Fork (ernie/stride)".
  */
 class MainActivity : Activity() {
 
@@ -1000,6 +1005,7 @@ class MainActivity : Activity() {
          */
         @JavascriptInterface fun choose() {
             if (dmk || refuseStart()) return
+            KeepAliveService.ensureChannel(this@MainActivity)   // Fork (ernie/stride)
             workout = WORKOUT
             clearPlan()
             resetSession()
@@ -1032,6 +1038,7 @@ class MainActivity : Activity() {
          */
         @JavascriptInterface fun chooseGuided(templateId: String, minutes: Int) {
             if (dmk || refuseStart()) return
+            KeepAliveService.ensureChannel(this@MainActivity)   // Fork (ernie/stride)
             val template = Plan.byId(templateId) ?: run {
                 Log.w(TAG, "no such template: $templateId")
                 return
@@ -1119,6 +1126,7 @@ class MainActivity : Activity() {
          */
         @JavascriptInterface fun chooseRoute(id: String, loop: Boolean) {
             if (dmk || refuseStart()) return
+            KeepAliveService.ensureChannel(this@MainActivity)   // Fork (ernie/stride)
             val found = routes.byId(id) ?: run {
                 Log.w(TAG, "no such route: $id")
                 return
@@ -1191,6 +1199,7 @@ class MainActivity : Activity() {
             // the stop they would have got before any of this existed.
             if (session == Session.PAUSED && stopping) {
                 stopping = false
+                stopKeepAliveIfIdle()   // Fork (ernie/stride)
                 targetKph = 0.0
                 orderStop()
                 Log.i(TAG, "stop pressed again — stopping the belt outright")
@@ -1256,6 +1265,7 @@ class MainActivity : Activity() {
             // who has changed their mind a second after pressing STOP.
             if (stopping) {
                 stopping = false
+                stopKeepAliveIfIdle()   // Fork (ernie/stride)
                 Log.i(TAG, "resumed mid wind-down at ${"%.1f".format(targetKph)} km/h")
             } else {
                 targetKph = 0.0
@@ -1316,6 +1326,8 @@ class MainActivity : Activity() {
             stopAskedAt = SystemClock.elapsedRealtime()
             startFrame = null
             session = Session.WELCOME
+            // Fork (ernie/stride)
+            if (KeepAliveService.started) KeepAliveService.stop(this@MainActivity)
             workout = "none"
             summaryLine = ""
             summaryUrl = ""
@@ -1701,6 +1713,56 @@ class MainActivity : Activity() {
 
         /** The second, deliberate half of the tap. See [wakeBoard]. */
         @JavascriptInterface fun wakeBoard() = this@MainActivity.wakeBoard()
+
+        /**
+         * Fork (ernie/stride): the Apps panel. Installed apps with a launcher
+         * icon, filtered by [AppList], as `[{pkg, label, icon, hidden}]` with the
+         * icon a 96 px PNG `data:` URI. `hidden`: chosen off the panel in
+         * Settings → Apps (owner addition 2027-01-01).
+         */
+        @JavascriptInterface fun apps(): String {
+            val pm = packageManager
+            val hidden = cfg.hiddenApps().toSet()
+            val found = pm.queryIntentActivities(
+                Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+                .filter { AppList.keep(it.activityInfo.packageName, packageName) }
+                .distinctBy { it.activityInfo.packageName }
+                .map { it to it.loadLabel(pm).toString() }
+            return JSONArray().apply {
+                AppList.sorted(found) { it.second }.forEach { (ri, label) ->
+                    val icon = runCatching {
+                        val bmp = android.graphics.Bitmap.createBitmap(
+                            96, 96, android.graphics.Bitmap.Config.ARGB_8888)
+                        ri.loadIcon(pm).apply {
+                            setBounds(0, 0, 96, 96)
+                            draw(android.graphics.Canvas(bmp))
+                        }
+                        val png = java.io.ByteArrayOutputStream()
+                        bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, png)
+                        bmp.recycle()
+                        "data:image/png;base64," +
+                            android.util.Base64.encodeToString(png.toByteArray(), android.util.Base64.NO_WRAP)
+                    }.getOrDefault("")
+                    put(JSONObject().put("pkg", ri.activityInfo.packageName)
+                        .put("label", label).put("icon", icon)
+                        .put("hidden", ri.activityInfo.packageName in hidden))
+                }
+            }.toString()
+        }
+
+        /**
+         * Fork (ernie/stride): Settings → Apps. Saved the way every other
+         * setting is, through [saveSetting].
+         */
+        @JavascriptInterface fun setAppHidden(pkg: String, hidden: Boolean) {
+            val next = AppList.toggleHidden(cfg.hiddenApps(), pkg, hidden)
+            saveSetting(Settings.HIDDEN_APPS, JSONArray(next).toString())
+        }
+
+        /** Fork (ernie/stride): open one app from the Apps panel. */
+        @JavascriptInterface fun launchApp(pkg: String): Boolean = runCatching {
+            packageManager.getLaunchIntentForPackage(pkg)?.let { startActivity(it); true } ?: false
+        }.getOrDefault(false)
     }
 
     /**
@@ -2301,6 +2363,7 @@ class MainActivity : Activity() {
         targetKph = (targetKph - step).coerceAtLeast(0.0)
         if (targetKph <= stopFloor || targetKph < minKph) {
             stopping = false
+            stopKeepAliveIfIdle()   // Fork (ernie/stride)
             rampTo = 0.0
             rampReason = ""
             targetKph = 0.0
@@ -2403,6 +2466,7 @@ class MainActivity : Activity() {
         if (stopping) {
             if (SystemClock.elapsedRealtime() - stopSince < WIND_DOWN_MAX_MS) return null
             stopping = false
+            stopKeepAliveIfIdle()   // Fork (ernie/stride)
             Log.w(TAG, "wind-down still running after ${WIND_DOWN_MAX_MS / 1000}s " +
                     "— stopping the belt outright")
         }
@@ -2510,6 +2574,9 @@ class MainActivity : Activity() {
             accumulatedMs += SystemClock.elapsedRealtime() - activeSince
         }
         session = Session.SUMMARY
+        // Fork (ernie/stride): only if the belt is already at rest; a wind-down
+        // still in flight stops it where the wind-down ends.
+        stopKeepAliveIfIdle()
         phaseEndsAt = 0L
         cool = null
         coolHeldMs = 0L
@@ -3142,7 +3209,33 @@ class MainActivity : Activity() {
             mainHandler.postDelayed(deepSleepRunnable, DEEP_SLEEP_AFTER_DIM_MS)
             Log.i(TAG, "sleep: panel resumed -> stage 1 (dim clock)")
         }
+        // Fork (ernie/stride): back in front, nothing to keep alive.
+        KeepAliveService.stop(this)
         if (!running) acquireBoard()
+    }
+
+    /**
+     * Fork (ernie/stride): leaving the screen with the belt live (an app from
+     * the Apps panel, Home) keeps the process in the foreground. Once started
+     * it outlasts a pause; see [stopKeepAliveIfIdle] for when it ends.
+     */
+    override fun onStop() {
+        super.onStop()
+        if (Session.isMoving(session)) KeepAliveService.start(this)
+    }
+
+    /**
+     * Fork (ernie/stride): the keep-alive ends once the session is over and the
+     * belt is at rest: never mid wind-down, never while moving, and never on a
+     * pause (a paused workout is still a workout). Called from finishWorkout and
+     * from the places a wind-down ends. home(), abortStart() and onDestroy()
+     * stop it outright.
+     */
+    private fun stopKeepAliveIfIdle() {
+        if (KeepAliveService.started && !stopping &&
+            !Session.isMoving(session) && session != Session.PAUSED) {
+            KeepAliveService.stop(this)
+        }
     }
 
     private fun start(device: UsbDevice) {
@@ -3250,6 +3343,7 @@ class MainActivity : Activity() {
         }
         targetKph = 0.0
         stopping = false
+        stopKeepAliveIfIdle()   // Fork (ernie/stride)
         pausedKph = 0.0
         rampTo = 0.0
         rampReason = ""
@@ -4677,6 +4771,8 @@ class MainActivity : Activity() {
         rampReason = ""
         targetKph = 0.0
         session = Session.WELCOME
+        // Fork (ernie/stride)
+        if (KeepAliveService.started) KeepAliveService.stop(this)
         workout = "none"
         clearPlan()
         resetSession()
@@ -4731,6 +4827,8 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         running = false
+        // Fork (ernie/stride)
+        if (KeepAliveService.started) KeepAliveService.stop(this)
         phoneLink.stop()
         pairDialog?.dismiss()
         mainHandler.removeCallbacks(deepSleepRunnable)

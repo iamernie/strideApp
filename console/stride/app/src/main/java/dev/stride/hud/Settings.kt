@@ -34,6 +34,9 @@ import org.json.JSONObject
  * Stored in SharedPreferences because it is a handful of scalars and one small
  * list, read at start-up and on every settings save. A database would be a
  * database to maintain.
+ *
+ * Modified in the fork ernie/stride (Apache-2.0 §4b): `hidden_apps`, the apps
+ * kept off the Apps panel, marked "Fork (ernie/stride)".
  */
 class Settings(context: Context) {
 
@@ -89,6 +92,10 @@ class Settings(context: Context) {
         const val BRIGHTNESS = "brightness"       // "dim" | "normal" | "bright"
         const val KEEP_AWAKE = "keep_awake"
         const val PHONE_LINK = "phone_link"
+
+        // --- apps panel (Fork (ernie/stride)) ---
+        /** Package names kept off the Apps panel, stored as a JSON array string. */
+        const val HIDDEN_APPS = "hidden_apps"
 
         /**
          * How fast a guided walk may move the deck, as three named presets
@@ -418,6 +425,14 @@ class Settings(context: Context) {
         else -> 0.7f
     }
 
+    // --- apps panel (Fork (ernie/stride)) --------------------------------------
+
+    /** Written through [set] like any string setting; unreadable means none hidden. */
+    fun hiddenApps(): List<String> = runCatching {
+        val a = JSONArray(prefs.getString(HIDDEN_APPS, "[]") ?: "[]")
+        (0 until a.length()).map { a.getString(it) }
+    }.getOrDefault(emptyList())
+
     // --- the whole thing, for the settings screen ------------------------------
 
     /**
@@ -466,6 +481,7 @@ class Settings(context: Context) {
         .put(BRIGHTNESS, prefs.getString(BRIGHTNESS, "normal"))
         .put(KEEP_AWAKE, keepAwake())
         .put(PHONE_LINK, phoneLink())
+        .put(HIDDEN_APPS, JSONArray(hiddenApps()))   // Fork (ernie/stride)
 
     /**
      * Save one value, typed by what the key expects rather than by what

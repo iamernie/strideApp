@@ -18,6 +18,11 @@
 
    Chromium 83 (2020). No optional catch binding beyond what shipped then, no
    `String.replaceAll`, no `Array.prototype.at`, no `:has()`, no `inset`.
+
+   Modified in the fork ernie/stride (Apache-2.0 §4b): section 6d, the Apps
+   panel, with its stub answers and its STRIDE export, each marked "Fork".
+   Owner addition 2027-01-01: the panel lists only apps not hidden in
+   Settings → Apps.
    =========================================================================== */
 (function (global) {
 'use strict';
@@ -1499,6 +1504,10 @@ function stub() {
     return '["original","ember","cluster","daylight","pacer","vista","clay"]';
   };
   s.setUi = function (name) { pretendUi = name; console.log('Stride.setUi', name); };
+  /* Fork (ernie/stride): the Apps panel opens empty on a desktop. */
+  s.apps = function () { return '[]'; };
+  s.launchApp = function () { return false; };
+  s.setAppHidden = function (pkg, hidden) { console.log('Stride.setAppHidden', pkg, hidden); };
 
   /* Two routes on the desktop, so the third control card and the route list can
      be designed and reviewed in a browser. Real ones come from the phone, and
@@ -1746,6 +1755,117 @@ function boardTrouble() {
 if (typeof document !== 'undefined') {
   document.addEventListener('DOMContentLoaded', function () {
     if (global.Stride && global.Stride.boardState) boardWatch();
+  });
+}
+
+/* ===========================================================================
+   6d. APPS  (Fork, ernie/stride)
+   ---------------------------------------------------------------------------
+   The other apps on the console, one tap away: `btnApps` on the profile screen
+   and `btnAppsLive` in the workout bar, in every theme. Built like the board
+   panel above, colourless with inline styles, so it does not pick a side
+   between the accents. The list is whatever is installed; Kotlin filters it
+   (see AppList.kt). A workout keeps running behind the app that opens, held
+   by the keep-alive service (KeepAliveService.kt).
+
+   Rows answer on lift, not on touchstart like `tap`: the list scrolls, and a
+   finger that drags it must not open whatever it landed on.
+   =========================================================================== */
+
+var appsPanel = null;
+
+function closeApps() {
+  if (appsPanel) appsPanel.style.display = 'none';
+  suppress(400);
+}
+
+function appRow(app) {
+  var row = document.createElement('div');
+  row.style.cssText = 'display:flex;align-items:center;padding:10px 32px;' +
+    'border-bottom:1px solid #2a2724;touch-action:pan-y';
+  var img = document.createElement('img');
+  img.style.cssText = 'width:64px;height:64px;flex:none';
+  if (app.icon) img.src = app.icon;
+  var label = document.createElement('div');
+  label.style.cssText = 'margin-left:28px;font-size:26px;letter-spacing:.02em';
+  label.textContent = app.label || app.pkg;
+  row.appendChild(img);
+  row.appendChild(label);
+  var y0 = null, moved = false, touched = false;
+  function open() {
+    if (justWoke()) return;
+    if (global.Stride.launchApp(app.pkg)) closeApps();
+  }
+  row.addEventListener('touchstart', function (e) {
+    touched = true;
+    moved = false;
+    y0 = e.touches[0].clientY;
+  }, { passive: true });
+  row.addEventListener('touchmove', function (e) {
+    if (y0 !== null && Math.abs(e.touches[0].clientY - y0) > 10) moved = true;
+  }, { passive: true });
+  row.addEventListener('touchend', function () {
+    if (!moved) open();
+    y0 = null;
+  });
+  row.addEventListener('click', function () { if (!touched) open(); });
+  return row;
+}
+
+function openApps() {
+  var list = [];
+  try { list = JSON.parse(global.Stride.apps ? global.Stride.apps() : '[]') || []; }
+  catch (e) { list = []; }
+  if (!appsPanel) {
+    appsPanel = document.createElement('div');
+    /* Under every sleep screen (z-index 80), over everything else. */
+    appsPanel.style.cssText = 'position:absolute;top:0;right:0;bottom:0;left:0;' +
+      'display:flex;flex-direction:column;background:#100f0e;color:#d6d1cb;' +
+      'font-weight:200;z-index:79';
+    document.body.appendChild(appsPanel);
+  }
+  appsPanel.innerHTML = '';
+  /* Only the apps not hidden in Settings → Apps (owner addition 2027-01-01). */
+  var shown = list.filter(function (app) { return !app.hidden; });
+  var allHidden = list.length > 0 && !shown.length;
+  var rows = document.createElement('div');
+  rows.style.cssText = 'flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch';
+  if (!shown.length) {
+    var none = document.createElement('div');
+    none.style.cssText = 'padding:60px 32px;text-align:center;font-size:26px;color:#a39c93';
+    none.textContent = allHidden ? 'No apps. Choose them in Settings.' : 'No apps to show.';
+    rows.appendChild(none);
+  }
+  shown.forEach(function (app) { rows.appendChild(appRow(app)); });
+  appsPanel.appendChild(rows);
+  var foot = document.createElement('div');
+  foot.style.cssText = 'display:flex;justify-content:center;padding:18px 0';
+  function footButton(label, fn) {
+    var b = document.createElement('div');
+    b.style.cssText = 'margin:0 14px;padding:0 46px;height:84px;line-height:84px;' +
+      'font-size:19px;letter-spacing:.22em;border:1px solid #4d4841;touch-action:manipulation';
+    b.textContent = label;
+    foot.appendChild(tap(b, fn));
+  }
+  if (allHidden && global.STRIDE_SETTINGS) {
+    footButton('SETTINGS', function () {
+      closeApps();
+      global.STRIDE_SETTINGS.open('apps');
+    });
+  }
+  footButton('CLOSE', closeApps);
+  appsPanel.appendChild(foot);
+  appsPanel.style.display = 'flex';
+  /* The finger that pressed APPS is still on the glass. */
+  suppress(400);
+}
+
+if (typeof document !== 'undefined') {
+  document.addEventListener('DOMContentLoaded', function () {
+    ['btnApps', 'btnAppsLive'].forEach(function (id) {
+      var b = document.getElementById(id);
+      if (b) tap(b, openApps);
+    });
   });
 }
 
@@ -2000,6 +2120,7 @@ global.STRIDE = {
   justWoke: justWoke,
   wakeStep: wakeStep,
   boardTrouble: boardTrouble,
+  openApps: openApps,   // Fork (ernie/stride)
   sleepMs: sleepMs,
   setDeepSleep: setDeepSleep,
 

@@ -50,6 +50,18 @@
          home app, so the rest of the console — streaming apps included —
          stays reachable. -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- Modified in the fork ernie/stride (Apache-2.0 §4b): the keep-alive
+         foreground service (KeepAliveService) and the Apps panel's launcher
+         query. targetSdk 28: no foregroundServiceType, and <queries> is not
+         required yet; it is declared so the list stays right if the target
+         ever moves. See docs/design/launcher-fgs.md. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
     <!-- targetSdk 28 blocks cleartext by default, which would stop MediaPlayer
          fetching the coach's synthesised audio from Home Assistant. It has to be
          plain HTTP: the console's clock reads 2022, so TLS validation fails on
@@ -125,5 +137,10 @@
                 <action android:name="com.htc.intent.action.QUICKBOOT_POWERON" />
             </intent-filter>
         </receiver>
+
+        <!-- Fork (ernie/stride): see KeepAliveService. -->
+        <service
+            android:name=".KeepAliveService"
+            android:exported="false" />
     </application>
 </manifest>

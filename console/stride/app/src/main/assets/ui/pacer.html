@@ -1,5 +1,9 @@
 <!doctype html>
 <html lang="en">
+<!-- Modified in the fork ernie/stride (Apache-2.0 §4b): the APPS buttons
+     (btnApps on the profile screen, btnAppsLive in the workout bar), bound in
+     stride-core.js §6d. -->
+
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -457,6 +461,7 @@ button{font-family:inherit;color:inherit;background:none;border:none;text-align:
     <div class="ask" style="top:120px" id="greeting">Morning! Who&rsquo;s up?</div>
     <div class="row4" id="people"></div>
     <button class="pill" id="btnSettings"><span class="lab">SETTINGS</span></button>
+    <button class="pill" id="btnApps" style="right:260px;top:690px"><span class="lab">APPS</span></button>
   </div>
 
 
@@ -573,6 +578,7 @@ button{font-family:inherit;color:inherit;background:none;border:none;text-align:
     <button class="key" id="btnSpeedUp"><span class="sym">+</span><span class="sub">SPEED</span></button>
     <button class="key" id="btnInclineDown"><span class="sym">&minus;</span><span class="sub">INCLINE</span></button>
     <button class="key" id="btnInclineUp"><span class="sym">+</span><span class="sub">INCLINE</span></button>
+    <button class="key" id="btnAppsLive"><span class="lab">APPS</span></button>
     <button class="key fan" id="btnFan"><span class="lab">FAN</span><span class="sub" id="fanLab">OFF</span></button>
     <button class="stop" id="btnStop"><span class="lab" id="redLab">STOP</span></button>
   </div>

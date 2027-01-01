@@ -25,6 +25,8 @@ Mechanics:
 - `stride-core.js` binds `btnApps` by id, calls `Stride.apps()`, and opens a panel built the way the existing overlays are (the wake prompt and the board panel are deliberately colourless, inline styles, so they do not pick a side between the accents): a list of icon + label rows, a CLOSE row. Tap = `Stride.launchApp(pkg)`.
 - No app is hardcoded: the list is what is installed. Hide-list candidates beyond the filters above are a setting, not code.
 
+Owner addition 2027-01-01: the apps on the launcher are selectable. Settings has an "Apps" section (absent when no app is installed): one row per installed app with its icon, label and the page's switch, under the note "Hidden apps stay off the launcher." A switch calls `Stride.setAppHidden(pkg, hidden)`, which saves the setting `hidden_apps` (a list of package names, default empty, reported by `settingsJson()`) through the usual `saveSetting` path. `apps()` rows carry `hidden`, and the panel lists only the rest. When every app is hidden, the panel says "No apps. Choose them in Settings." and offers a SETTINGS button that opens that section.
+
 ## 3. Foreground service
 
 - New file `KeepAliveService.kt`: `startForeground` with a notification on channel `stride` (created once in `MainActivity.onCreate`, so Android 13's one-time notification prompt appears while STRIDE is in front). Text: "Workout running" / "Tap to return"; `contentIntent` = the MainActivity launch intent (singleTop, so it returns to the running instance).

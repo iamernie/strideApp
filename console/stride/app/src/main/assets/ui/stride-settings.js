@@ -20,6 +20,10 @@
    is no Save button and nothing is held here. A console that loses a setting
    because somebody walked away from a form is a console that lies about its own
    configuration.
+
+   Modified in the fork ernie/stride (Apache-2.0 §4b), owner addition
+   2027-01-01: the Apps section (which installed apps the Apps panel offers),
+   present only when there is an app to list. Marked "Fork (ernie/stride)".
    =========================================================================== */
 (function (global) {
   'use strict';
@@ -68,6 +72,8 @@
     '.sx-nav.sx-on{color:#eaf0ff;border-left-color:#39e0ff;background:rgba(57,224,255,.09)}',
     '.sx-nav.sx-on .sx-ic{opacity:1}',
     '.sx-nav.sx-down{background:rgba(57,224,255,.14)}',
+    /* Fork (ernie/stride): ten sections in the rail's old height for nine. */
+    '.sx-many .sx-nav{height:60px}',
     /* The console has a bottom bezel and a finger needs somewhere to land that
        is not the edge of the glass. */
     '.sx-foot{padding:20px 30px 34px}',
@@ -533,6 +539,7 @@
     deck: 'M3 17h18M6 17l3-9h6l3 9M9 8V5h6v3',
     coach: 'M4 5h16v11H9l-5 4V5z',
     ui: 'M3 4h18v14H3zM3 9h18M9 9v9',
+    apps: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',   // Fork (ernie/stride)
     screen: 'M3 4h18v12H3zM8 20h8M12 16v4',
     routes: 'M3 18l6-3 6 3 6-3V6l-6 3-6-3-6 3zM9 15V6M15 18V9',
     about: 'M12 22a10 10 0 100-20 10 10 0 000 20zM12 10v7M12 7h.01'
@@ -546,9 +553,20 @@
     ['routes', 'My routes',      paneRoutes],
     ['coach',  'Coach',          paneCoach],
     ['ui',     'Interface',      paneUi],
+    ['apps',   'Apps',           paneApps],   // Fork (ernie/stride)
     ['screen', 'Display',        paneScreen],
     ['about',  'About',          paneAbout]
   ];
+
+  /* Fork (ernie/stride): the Apps section is absent when no app is installed.
+     Decided when the rail is built, once per page load. */
+  var withApps = false;
+  function appsNow() {
+    try { return JSON.parse(bridge().apps()) || []; } catch (e) { return []; }
+  }
+  function sections() {
+    return SECTIONS.filter(function (s) { return s[0] !== 'apps' || withApps; });
+  }
 
   function head(pane, title, sub) {
     pane.appendChild(el('div', 'sx-h', title));
@@ -980,6 +998,26 @@
     });
   }
 
+  // --- apps (Fork (ernie/stride), owner addition 2027-01-01) ---
+  /* One row per installed app, on the Apps panel when the switch is on. The
+     label is another app's text, so it is escaped like a person's name. */
+  function paneApps(pane) {
+    var sc = head(pane, 'Apps', 'Hidden apps stay off the launcher.');
+    var g = group('');
+    appsNow().forEach(function (app) {
+      var r = row(global.STRIDE.esc(app.label || app.pkg), '',
+        toggle(null, !app.hidden, function (on) {
+          try { bridge().setAppHidden(app.pkg, !on); } catch (e) {}
+        }));
+      var img = el('img');
+      img.style.cssText = 'width:48px;height:48px;flex:none;margin-right:20px';
+      if (app.icon) img.src = app.icon;
+      r.insertBefore(img, r.firstChild);
+      g.appendChild(r);
+    });
+    sc.appendChild(g);
+  }
+
   // --- display ---
   function paneScreen(pane) {
     var sc = head(pane, 'Display',
@@ -1184,7 +1222,7 @@
     load();
     var panel = root.querySelector('.sx-panel');
     panel.innerHTML = '';
-    SECTIONS.forEach(function (s) {
+    sections().forEach(function (s) {   // Fork (ernie/stride): was SECTIONS
       var pane = el('div', 'sx-pane' + (s[0] === currentSection ? ' sx-on' : ''));
       pane.setAttribute('data-p', s[0]);
       s[2](pane);
@@ -1256,8 +1294,10 @@
 
     var rail = el('div', 'sx-rail');
     rail.appendChild(el('div', 'sx-title', 'Settings'));
-    var navs = el('div', 'sx-navs');
-    SECTIONS.forEach(function (s) {
+    // Fork (ernie/stride): the Apps section only with an app to list.
+    withApps = has('apps') && appsNow().length > 0;
+    var navs = el('div', 'sx-navs' + (withApps ? ' sx-many' : ''));
+    sections().forEach(function (s) {
       var b = el('button', 'sx-nav' + (s[0] === currentSection ? ' sx-on' : ''));
       b.setAttribute('data-go', s[0]);
       b.innerHTML = '<svg class="sx-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
