@@ -18,7 +18,8 @@ import android.util.Log
  * Modified in the fork ernie/stride (Apache-2.0 §4b), EV5: the fan tile's level
  * is written to FAN_STATE (129) and read back, FAN_STATE is subscribed where
  * advertised, and a physical key press is handed to the poll loop
- * ([takeKey]). Marked "Fork (ernie/stride)".
+ * ([takeKey]). EV7: the reported fan level for the app to follow
+ * ([fanState]). Marked "Fork (ernie/stride)".
  */
 class FitPro2Board(
     private val conn: FitProConnection,
@@ -438,6 +439,13 @@ class FitPro2Board(
      * Fork (ernie/stride), EV5: the latest physical key press since the last
      * call (KEY_COOKED: 1 STOP, 2 START, ...), or 0. Read by the poll loop.
      */
+    /**
+     * Fork (ernie/stride), EV7: the fan level the board last reported
+     * (FAN_STATE, 0 off to 3), from the subscription and the cold-start
+     * values; null if it never has. Read by MainActivity.readFan.
+     */
+    fun fanState(): Int? = values[FitPro2.Id.FAN_STATE]?.toInt()
+
     fun takeKey(): Int {
         val k = keyPressed
         keyPressed = 0

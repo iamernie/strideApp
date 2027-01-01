@@ -76,6 +76,8 @@ EV4 (owner decisions 2027-01-01, after the first run on the console):
 
 EV6 (owner 2027-01-01): the route sign (Clay `#sign`, Vista `.sign`; the other five themes draw no sign) carries icons because the owner read its grade as progress. It shows a slope icon before the grade and a flag icon before the progress, the whole percent of the course at the path marker's own position (`STRIDE.progressPct`, 100 only at the end). The icons are inline SVG in the theme's accent.
 
+EV7 (owner 2027-01-01): tapping the big SPEED or INCLINE readout in any theme opens a quick pick (`STRIDE.quickPick`, stride-core.js §6e). It shows eight presets, the current target outlined in the accent. A tap sends the difference through `Stride.speed` / `Stride.incline`, the +/- keys' path, and closes the panel. The panel is themed like the Apps panel (`appsPalette`, `APPS_RADIUS`), at most 426 px wide, and sits under its readout. It closes on a tap outside it (which is swallowed), on a preset, or when the snapshot's target moves (the treadmill's own keys, or a ramp).
+
 Test list additions (EV4):
 
 15. Card shows SPEED, INCLINE, DISTANCE, HEART in full; HEART shows "—" and bpm with no strap, the number once a strap reads.

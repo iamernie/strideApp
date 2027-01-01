@@ -2,6 +2,16 @@
 
 The fork's own record. Every build that reaches the treadmill gets an entry here, in the same commit that bumps `strideEvVersion` in `console/stride/gradle.properties`. Upstream's own releases stay in `RELEASE_NOTES.md`; this file lists only what the fork adds or changes on top of them. Scheme: the upstream version, then `-EV<n>`; `n` goes up by one per console build.
 
+## 1.0.3-EV7 (2027-01-01)
+
+Base: upstream 1.0.3 (keranm/strideApp) plus the FitPro 2 cold-start fix.
+
+### Added
+- Quick pick for speed and incline, in all seven themes: tap the big SPEED or INCLINE readout for eight presets under it. Speed runs from a slow walk to the board's maximum, packed towards walking paces; incline runs from the lowest grade through 0 to the top. The current target is outlined. One tap sets it, through the same path as the +/- keys, and closes the panel. It takes the theme's colours, font and corner radius, as the Apps panel does. It also closes on a tap outside it or on the treadmill's own speed or incline keys. Speed presets show only while the belt is moving.
+
+### Fixed
+- Fan on a Gen 7 (FitPro 2) board: the fan level the board reports is now the app's level. After the treadmill's own fan keys, the fan tile shows the real level, and a tap steps on from it. It used to step from the app's stale level. On this board the tap cycle is OFF, LOW, MEDIUM, HIGH; AUTO is never sent, so it no longer appears in the cycle.
+
 ## 1.0.3-EV6 (2027-01-01)
 
 Base: upstream 1.0.3 (keranm/strideApp) plus the FitPro 2 cold-start fix.

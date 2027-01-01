@@ -3,7 +3,8 @@
 <!-- Modified in the fork ernie/stride (Apache-2.0 §4b): the APPS button
      (btnApps) on the profile screen, bound in stride-core.js §6d; and the version line (verLine) on the profile screen.
      The workout bar is re-spaced to fit APPS (btnAppsLive).
-     EV6: the route sign shows icons (slope + grade, flag + progress). -->
+     EV6: the route sign shows icons (slope + grade, flag + progress).
+     EV7: the SPEED and INCLINE readouts open the quick pick (stride-core.js §6e). -->
 
 <head>
 <meta charset="utf-8">
@@ -884,6 +885,9 @@ STRIDE.stepper($('btnSpeedUp'),     d => Stride.speed(STRIDE.speedStep(d)),    0
 STRIDE.stepper($('btnSpeedDown'),   d => Stride.speed(-STRIDE.speedStep(d)),   0.1, 0.5);
 STRIDE.stepper($('btnInclineUp'),   d => Stride.incline(d),  0.5, 0.5);
 STRIDE.stepper($('btnInclineDown'), d => Stride.incline(-d), 0.5, 0.5);
+/* Fork (ernie/stride), EV7: tapping a readout (number and unit) opens its presets, set through the same Stride.speed/incline as the keys above. */
+STRIDE.quickPick($('speed').parentElement, 'speed');
+STRIDE.quickPick($('incline').parentElement, 'incline');
 STRIDE.hold($('btnKeyBack'), 2000, () => Stride.ackDmk(),
             p => { $('keyFill').style.width = (p * 100) + '%'; });
 

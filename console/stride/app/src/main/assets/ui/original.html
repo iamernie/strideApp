@@ -3,7 +3,8 @@
 <!-- Modified in the fork ernie/stride (Apache-2.0 §4b): the APPS buttons
      (btnApps on the profile screen, shown with SETTINGS in showStep, and
      btnAppsLive in the workout bar), bound in stride-core.js §6d; and the version line (verLine) on the profile screen.
-     EV5: window.strideGuestStart, the treadmill's START key on the profile step. -->
+     EV5: window.strideGuestStart, the treadmill's START key on the profile step.
+     EV7: the SPEED and INCLINE readouts open the quick pick (stride-core.js §6e). -->
 
 <head>
 <meta charset="utf-8">
@@ -1060,6 +1061,9 @@ stepper($('btnSpeedUp'),    d => Stride.speed(STRIDE.speedStep(d)),   0.1, 0.5);
 stepper($('btnSpeedDown'),  d => Stride.speed(-STRIDE.speedStep(d)),  0.1, 0.5);
 stepper($('btnInclineUp'),  d => Stride.incline(d), 0.5, 0.5);
 stepper($('btnInclineDown'),d => Stride.incline(-d),0.5, 0.5);
+/* Fork (ernie/stride), EV7: tapping a big readout opens its presets beside it, set through the same Stride.speed/incline as the keys above; the layout is unchanged. */
+STRIDE.quickPick($('speed'), 'speed');
+STRIDE.quickPick($('incline'), 'incline');
 
 /* Fan: a slide-out with the actual levels, rather than cycling blind. */
 let fanTimer = null;
@@ -1441,6 +1445,7 @@ window.coach = function(c){
 
 /* --- render -------------------------------------------------------------- */
 window.render = function(s){
+  STRIDE.quickSeen(s);   // Fork (ernie/stride), EV7: this page skips adapt(), so the quick pick sees the targets here
   const mode = (s.mode || 'welcome').toLowerCase();
   showScreen(mode);
   $('dmk').classList.toggle('show', !!s.dmk);

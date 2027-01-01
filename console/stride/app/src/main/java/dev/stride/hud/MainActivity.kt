@@ -36,7 +36,8 @@ import kotlin.concurrent.thread
  * around the lifecycle and the session ends (see KeepAliveService), and the
  * floating workout HUD armed in onStop and removed in onResume/onDestroy (see
  * WorkoutHud), and (EV5) the treadmill's START key on the profile screen
- * starting a Guest session (see PhysicalStart). Each change is marked
+ * starting a Guest session (see PhysicalStart), and (EV7) the fan level
+ * following the FitPro 2 board's report in readFan() and fan() (see FanSync). Each change is marked
  * "Fork (ernie/stride)".
  */
 class MainActivity : Activity() {
@@ -1434,7 +1435,9 @@ class MainActivity : Activity() {
 
         /** Off → Low → Medium → High → Auto → Off */
         @JavascriptInterface fun fan() {
-            fanState = (fanState + 1) % 5
+            // Fork (ernie/stride), EV7: steps from the level the board last
+            // reported (see readFan), and skips AUTO on FitPro 2 (FanSync.next).
+            fanState = FanSync.next(fanState, fp2 != null)
             pendingWrite = mapOf(FitPro.Field.FAN_STATE to fanState.toDouble())
         }
 
@@ -4622,8 +4625,19 @@ class MainActivity : Activity() {
      * that does not track, which is exactly where we are now.
      */
     private fun readFan() {
-        // FitPro 2's fan encoding is not known yet; the tile stays local.
-        if (fp2 != null) fanReadable = false
+        // Fork (ernie/stride), EV7: on FitPro 2 the board's FAN_STATE report
+        // (subscribed, so it follows the treadmill's own fan keys) is the
+        // truth. Nothing new is logged: the board path already logs
+        // "fp2: fan state from board: N".
+        fp2?.let { board ->
+            val reported = board.fanState()
+            if (reported != null) fanReadable = true
+            val settling = SystemClock.elapsedRealtime() - lastWriteMs <= FOLLOW_SETTLE_MS ||
+                pendingWrite?.containsKey(FitPro.Field.FAN_STATE) == true
+            fanState = FanSync.fromBoard(reported, fanState, settling)
+            if (reported == null && fanReadable == null) fanReadable = false
+            return
+        }
         if (fanReadable == false) return
         val reply = conn.exchange(FitPro.readWrite(deviceId, FAN_READ)) ?: return
         val why = FitPro.rejectReason(reply, FAN_READ)

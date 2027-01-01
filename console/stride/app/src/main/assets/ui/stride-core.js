@@ -28,6 +28,8 @@
    EV5: physicalStart(), the treadmill's START key on the profile screen
    starting Guest through the page's own flow. EV6: progressPct() and
    signPairs(), the icons and progress on the route sign (Clay, Vista).
+   EV7: section 6e, quickPick(), the SPEED / INCLINE preset panel, plus one
+   marked line in adapt() that lets it see the targets.
    =========================================================================== */
 (function (global) {
 'use strict';
@@ -487,6 +489,7 @@ function resetDerived() { climbM = 0; lastDistance = 0; }
 
 function adapt(raw) {
   raw = raw || {};
+  qpSeen(raw);   // Fork (ernie/stride), EV7: see quickPick()
   var distance = raw.distance || 0;
   var incline  = raw.incline  || 0;
   var mode     = (raw.mode || 'welcome').toLowerCase();
@@ -1995,6 +1998,199 @@ if (typeof document !== 'undefined') {
 }
 
 /* ===========================================================================
+   6e. QUICK PICK  (Fork, ernie/stride, EV7)
+   ---------------------------------------------------------------------------
+   Tapping the big SPEED or INCLINE readout opens eight presets under it, and
+   one tap on a preset sets that target. The owner asked for it so that going
+   from a walk to a jog does not take twenty presses of +.
+
+   A preset goes through the same bridge calls as the bar's +/- keys,
+   Stride.speed(delta) and Stride.incline(delta), sent as one delta. So this is
+   not a second way to set a target, and the existing rules still apply: speed
+   only moves while the belt is moving, miles land on the 0.1 mph grid, and
+   incline takes the hill back from the plan.
+
+   It is themed the way the Apps panel is (appsPalette, APPS_RADIUS). It lives
+   in the page, and it is at most 426 px wide, a third of the 1280 px screen.
+
+   It closes in three cases:
+   - on a preset;
+   - on a tap anywhere outside it. That tap is swallowed, so it does not also
+     press whatever it landed on;
+   - when the target it was opened for changes under it. The treadmill's own
+     speed and incline keys move the board, Kotlin adopts the board's value
+     (FOLLOW_SETTLE_MS), and the next snapshot carries the new target, which
+     qpSeen() notices. A ramp that moves the target on its own closes the
+     panel the same way.
+   =========================================================================== */
+
+var QP_MAX_W = 426;
+var qpRaw = null, qpEl = null, qpKind = '', qpSpeed = 0, qpIncline = 0;
+
+function qpHalfUp(v) { return Math.ceil(v * 2 - 1e-9) / 2; }
+function qpHalfDown(v) { return Math.floor(v * 2 + 1e-9) / 2; }
+function qpHalf(v) { return Math.round(v * 2) / 2; }
+
+/**
+ * Eight presets for `kind`, in the unit the screen shows (km/h, mph or %).
+ * Pure, so it can be tried in a browser console.
+ *
+ * Speed runs from a slow walk (the board's minimum, and at least 1.0) up to
+ * the board's maximum, on a 0.5 grid. The values are packed towards the low
+ * end (power 1.6), because walking paces sit close together and running
+ * paces do not.
+ *
+ * Incline gives the lowest grade when the deck goes below level, then 0, then
+ * even steps up to the top.
+ */
+function quickPresets(kind, lim, miles) {
+  lim = lim || boardLim;
+  var out = [], i, v;
+  function add(x) { if (out.indexOf(x) < 0) out.push(x); }
+  if (kind === 'speed') {
+    var k = miles ? MI_PER_KM : 1;
+    var lo = qpHalfUp(Math.max((lim.minKph || 0) * k, 1));
+    var hi = Math.max(lo, qpHalfDown((lim.maxKph || 19) * k));
+    for (i = 0; i < 8; i++) {
+      v = qpHalf(lo + (hi - lo) * Math.pow(i / 7, 1.6));
+      add(Math.min(hi, Math.max(lo, v)));
+    }
+    return out;
+  }
+  var min = lim.minGrade || 0, max = lim.maxGrade || 0, base, n;
+  if (min < 0) { add(qpHalfUp(min)); base = 0; n = 6; }
+  else { base = qpHalfUp(min); n = 7; }
+  add(base);
+  for (i = 1; i <= n; i++) add(Math.min(max, qpHalf(base + (max - base) * i / n)));
+  return out;
+}
+
+function qpAllowed(kind, mode) {
+  mode = String(mode || '').toLowerCase();
+  var moving = mode === 'warmup' || mode === 'running' || mode === 'active' || mode === 'cooldown';
+  /* Stride.speed() ignores a stopped belt; incline is serviced in any state. */
+  return kind === 'speed' ? moving : moving || mode === 'paused';
+}
+
+/** The current target, in the unit the screen shows. */
+function qpCurrent(kind) {
+  var r = qpRaw || {};
+  if (kind === 'speed') return (r.targetSpeed || 0) * (mi() ? MI_PER_KM : 1);
+  return r.targetIncline || 0;
+}
+
+function qpOpenNow() { return !!qpEl && qpEl.style.display !== 'none'; }
+
+function qpClose(byTap) {
+  if (!qpOpenNow()) return;
+  qpEl.style.display = 'none';
+  if (byTap) suppress(400);
+}
+
+/** Every snapshot passes through adapt(), which calls this. */
+function qpSeen(raw) {
+  qpRaw = raw;
+  if (!qpOpenNow()) return;
+  if (!qpAllowed(qpKind, raw.mode) ||
+      Math.abs((raw.targetSpeed || 0) - qpSpeed) > 1e-6 ||
+      Math.abs((raw.targetIncline || 0) - qpIncline) > 1e-6) qpClose(false);
+}
+
+function qpApply(kind, v) {
+  qpClose(true);
+  if (!global.Stride) return;
+  var d;
+  if (kind === 'speed') {
+    /* Kotlin steps miles from the shown 0.1 mph value, so send the gap from
+       that value. speedStep() turns it into km/h, as for the +/- keys. */
+    var cur = qpCurrent('speed');
+    d = v - (mi() ? Math.round(cur * 10) / 10 : cur);
+    if (Math.abs(d) > 1e-6) global.Stride.speed(speedStep(d));
+  } else {
+    d = v - qpCurrent('incline');
+    if (Math.abs(d) > 1e-6) global.Stride.incline(d);
+  }
+}
+
+/* A tap outside closes the panel and goes no further. The exception is the
+   sleep screen, whose wake tap must always arrive. */
+function qpOutside(e) {
+  if (!qpOpenNow() || qpEl.contains(e.target)) return;
+  qpClose(true);
+  if (e.target && e.target.closest && e.target.closest('#sleep')) return;
+  e.preventDefault();
+  e.stopPropagation();
+}
+
+function qpOpen(anchor, kind) {
+  if (!qpRaw || !global.Stride || !qpAllowed(kind, qpRaw.mode)) return;
+  var miles = mi();
+  var list = quickPresets(kind, limits(), kind === 'speed' && miles);
+  var cur = qpCurrent(kind);
+  var pal = appsPalette();
+  if (!qpEl) {
+    qpEl = document.createElement('div');
+    document.body.appendChild(qpEl);
+    document.addEventListener('touchstart', qpOutside, { capture: true, passive: false });
+    document.addEventListener('mousedown', qpOutside, true);
+  }
+  /* Same layer as the Apps panel: under every sleep screen (z-index 80). */
+  qpEl.style.cssText = 'position:absolute;left:0;top:0;z-index:79;visibility:hidden;' +
+    'display:flex;flex-wrap:wrap;box-sizing:border-box;width:' + QP_MAX_W + 'px;' +
+    'padding:10px;border:1px solid;box-shadow:0 14px 34px rgba(0,0,0,.35)';
+  qpEl.style.background = 'linear-gradient(' + pal.surface + ',' + pal.surface + '),' + pal.base;
+  qpEl.style.color = pal.text;
+  qpEl.style.borderColor = pal.border;
+  qpEl.style.borderRadius = pal.radius + 'px';
+  if (pal.font) qpEl.style.fontFamily = pal.font;
+  qpEl.style.fontWeight = pal.weight || '200';
+  qpEl.innerHTML = '';
+  var cap = document.createElement('div');
+  cap.style.cssText = 'width:100%;padding:2px 6px 6px;font-size:15px;letter-spacing:.2em';
+  cap.style.color = pal.dim;
+  cap.textContent = kind === 'speed' ? 'SPEED ' + (miles ? 'MPH' : 'KM/H') : 'INCLINE %';
+  qpEl.appendChild(cap);
+  list.forEach(function (v) {
+    var on = Math.abs(v - cur) < 0.05;
+    var cell = document.createElement('div');
+    cell.style.cssText = 'box-sizing:border-box;width:25%;padding:5px;touch-action:manipulation';
+    var face = document.createElement('div');
+    face.style.cssText = 'box-sizing:border-box;height:72px;line-height:66px;text-align:center;' +
+      'font-size:30px;font-variant-numeric:tabular-nums;border:3px solid transparent';
+    face.style.borderRadius = Math.min(pal.radius, 30) + 'px';
+    face.style.borderColor = on ? pal.accent : pal.border;
+    face.style.color = on ? pal.accent : pal.text;
+    if (on) face.style.fontWeight = '600';
+    face.textContent = v.toFixed(1);
+    cell.appendChild(face);
+    qpEl.appendChild(tap(cell, function () { qpApply(kind, v); }));
+  });
+  /* Under the readout, inside the 1280 x 800 page. Every page zooms its root
+     to fit the screen, and the WebView's rects may or may not include that
+     zoom, so the position is measured against the panel itself at 0,0 and
+     scaled by its own laid-out width over its drawn width. */
+  var p0 = qpEl.getBoundingClientRect(), a = anchor.getBoundingClientRect();
+  var s = p0.width ? qpEl.offsetWidth / p0.width : 1;
+  var w = qpEl.offsetWidth, h = qpEl.offsetHeight;
+  var x = (a.left + a.width / 2 - p0.left) * s - w / 2;
+  var y = (a.bottom - p0.top) * s + 10;
+  if (y + h > 800 - 12) y = (a.top - p0.top) * s - h - 10;
+  qpEl.style.left = Math.round(Math.max(12, Math.min(1280 - w - 12, x))) + 'px';
+  qpEl.style.top = Math.round(Math.max(12, Math.min(800 - h - 12, y))) + 'px';
+  qpEl.style.visibility = 'visible';
+  qpKind = kind;
+  qpSpeed = qpRaw.targetSpeed || 0;
+  qpIncline = qpRaw.targetIncline || 0;
+}
+
+/** Make `el` (the SPEED or INCLINE readout) open the presets for `kind`. */
+function quickPick(el, kind) {
+  if (!el) return el;
+  el.style.touchAction = 'manipulation';
+  return tap(el, function () { qpOpen(el, kind); });
+}
+
+/* ===========================================================================
    7. DESKTOP DEMO
    ---------------------------------------------------------------------------
    Only runs when the bridge is a stub, so it can never fight the real
@@ -2262,6 +2458,9 @@ global.STRIDE = {
   distUnit: distUnit,
   miles: miles,
   kmText: kmText,
+  quickPick: quickPick,       // Fork (ernie/stride), EV7
+  quickPresets: quickPresets, // Fork (ernie/stride), EV7
+  quickSeen: qpSeen,          // Fork (ernie/stride), EV7: for a page that skips adapt()
   progressPct: progressPct,   // Fork (ernie/stride), EV6
   signPairs: signPairs,       // Fork (ernie/stride), EV6
   applyUnits: applyUnits,
