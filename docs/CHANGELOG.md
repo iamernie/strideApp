@@ -2,6 +2,13 @@
 
 The fork's own record. Every build that reaches the treadmill gets an entry here, in the same commit that bumps `strideEvVersion` in `console/stride/gradle.properties`. Upstream's own releases stay in `RELEASE_NOTES.md`; this file lists only what the fork adds or changes on top of them. Scheme: the upstream version, then `-EV<n>`; `n` goes up by one per console build.
 
+## 1.0.3-EV6 (2027-01-01)
+
+Base: upstream 1.0.3 (keranm/strideApp) plus the FitPro 2 cold-start fix.
+
+### Changed
+- Route sign (Clay and Vista, the two themes that draw one): a slope icon now stands before the grade and a flag icon before a new number, the progress along the course in whole percent (from the path marker's position; 100% only at the end). It was a bare grade, which read as progress on a flat route. Icons are inline SVG in the theme's accent; the sign is no wider than before.
+
 ## 1.0.3-EV5 (2027-01-01)
 
 Base: upstream 1.0.3 (keranm/strideApp) plus the FitPro 2 cold-start fix.

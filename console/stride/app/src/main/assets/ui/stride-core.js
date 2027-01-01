@@ -26,7 +26,8 @@
    line (#verLine), filled in the same DOMContentLoaded block. Owner addition
    2027-01-01: the Apps panel takes the theme's colours, radius and font.
    EV5: physicalStart(), the treadmill's START key on the profile screen
-   starting Guest through the page's own flow.
+   starting Guest through the page's own flow. EV6: progressPct() and
+   signPairs(), the icons and progress on the route sign (Clay, Vista).
    =========================================================================== */
 (function (global) {
 'use strict';
@@ -1454,6 +1455,39 @@ function km(m, dp) {
   return mi() ? miles(m, dp) : ((m || 0) / 1000).toFixed(dp == null ? 2 : dp);
 }
 
+/* Fork (ernie/stride), EV6: the route sign carries icons because the owner
+   read its grade as progress. Two numbers, each behind a small inline SVG in
+   currentColor (the page colours it with its accent): a slope for the grade,
+   a flag for how far along the course the marker is. SVG, not emoji or font
+   glyphs, so every theme's WebView draws the same shape. Sitting inline at
+   the default vertical-align, each icon's foot rests on the text baseline. */
+var SIGN_SLOPE = '<svg class="sg-i" width="16" height="14" viewBox="0 0 16 14" aria-hidden="true">' +
+  '<path d="M1 13H15V2Z" fill="currentColor"/></svg>';
+var SIGN_FLAG = '<svg class="sg-i" width="12" height="15" viewBox="0 0 12 15" aria-hidden="true">' +
+  '<rect x="1" y="1" width="1.6" height="14" fill="currentColor"/>' +
+  '<path d="M2.6 1.5H11L8.6 4.5L11 7.5H2.6Z" fill="currentColor"/></svg>';
+
+/**
+ * Whole percent of the course done, from the same fraction the path marker is
+ * drawn at. 100 only once the course is done: a round-up to 100 with metres
+ * still to walk would say "finished" early, so short of the end it stops at 99.
+ */
+function progressPct(done, total) {
+  if (!(total > 0)) return 0;
+  if (done >= total) return 100;
+  return Math.min(99, Math.round(Math.max(0, done) / total * 100));
+}
+
+/** The sign's number line: slope + grade (left out when there is none, at the
+ *  finish), then flag + progress. `grade` is printed as the pages always did. */
+function signPairs(grade, pct) {
+  var out = '';
+  if (grade !== '' && grade != null) {
+    out += '<span class="sg-p">' + SIGN_SLOPE + '<span class="sg-n">' + grade + '%</span></span>';
+  }
+  return out + '<span class="sg-p">' + SIGN_FLAG + '<span class="sg-n">' + pct + '%</span></span>';
+}
+
 /* Static unit labels in the markup carry data-u="speed" | "dist" | "distm"
    ("distm" is metres, or miles), or "speedU" / "distU" for the upper-case
    labels some screens use. Re-applied every second so a change made on
@@ -2228,6 +2262,8 @@ global.STRIDE = {
   distUnit: distUnit,
   miles: miles,
   kmText: kmText,
+  progressPct: progressPct,   // Fork (ernie/stride), EV6
+  signPairs: signPairs,       // Fork (ernie/stride), EV6
   applyUnits: applyUnits,
   durationLabel: durationLabel,
   fanName: fanName,

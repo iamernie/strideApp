@@ -74,6 +74,8 @@ EV4 (owner decisions 2027-01-01, after the first run on the console):
 - Margins: 16 dp from the left or right edge (as before), 24 dp from the top or bottom. The window is laid out inside the system bars (`fitInsetsTypes` = system bars, and no `FLAG_LAYOUT_NO_LIMITS`), so it never sits under the status or navigation bar.
 - Drag: on the card's background and on the dot, never on RETURN or the chevron (clickable, they take their own touches). A press becomes a drag only past 12 px; a shorter press moves nothing and the dot's tap still expands it. A drag moves the window with `updateViewLayout`; on lift it snaps to the corner of the screen quarter holding the window's centre and stores that corner in `hud_corner`, the same value the Settings row shows. `FLAG_NOT_TOUCH_MODAL` is unchanged: touches outside the card still go to the app underneath.
 
+EV6 (owner 2027-01-01): the route sign (Clay `#sign`, Vista `.sign`; the other five themes draw no sign) carries icons because the owner read its grade as progress. It shows a slope icon before the grade and a flag icon before the progress, the whole percent of the course at the path marker's own position (`STRIDE.progressPct`, 100 only at the end). The icons are inline SVG in the theme's accent.
+
 Test list additions (EV4):
 
 15. Card shows SPEED, INCLINE, DISTANCE, HEART in full; HEART shows "—" and bpm with no strap, the number once a strap reads.

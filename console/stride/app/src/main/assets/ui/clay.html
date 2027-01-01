@@ -2,7 +2,8 @@
 <html lang="en">
 <!-- Modified in the fork ernie/stride (Apache-2.0 §4b): the APPS button
      (btnApps) on the profile screen, bound in stride-core.js §6d; and the version line (verLine) on the profile screen.
-     The workout bar is re-spaced to fit APPS (btnAppsLive). -->
+     The workout bar is re-spaced to fit APPS (btnAppsLive).
+     EV6: the route sign shows icons (slope + grade, flag + progress). -->
 
 <head>
 <meta charset="utf-8">
@@ -88,7 +89,13 @@ button{font-family:inherit;font-weight:700;color:inherit;background:none;border:
   text-align:center;will-change:transform}
 #sign div{position:absolute;left:13px;top:29px;width:148px;height:62px;display:flex;flex-direction:column;justify-content:center}
 #sign b{display:block;font-size:17px;line-height:20px;max-height:40px;overflow:hidden}
+/* Fork (ernie/stride), EV6: icons on the sign because the owner read its grade as progress.
+   Slope + grade and flag + progress on one line when they fit the 148 px box, else two. */
 #sign span{display:block;font-size:19px;line-height:22px;color:var(--coral)}
+#sign #signGrade{display:flex;flex-wrap:wrap;justify-content:center}
+#signGrade .sg-p{display:inline-block;margin:0 5px;white-space:nowrap}
+#signGrade .sg-n{display:inline}
+#signGrade .sg-i{margin-right:3px}
 
 .done .walker{display:none}
 
@@ -582,13 +589,16 @@ function stride(kph) {
   strides.forEach(a => { if (a.playbackRate !== rate) a.playbackRate = rate; });
 }
 let signAt = '';
-function plant(f, name, grade) {
-  const key = f + name + grade;
+/* Fork (ernie/stride), EV6: the sign carries icons because the owner read the
+   grade as progress: slope + grade, flag + progress (pct, from the marker's own
+   position; see STRIDE.progressPct). */
+function plant(f, name, grade, pct) {
+  const key = f + name + grade + '|' + pct;
   if (key === signAt) return;
   signAt = key;
   const x = Math.max(104, Math.min(1176, X0 + (X1 - X0) * f));
   $('sign').style.transform = 'translate(' + x.toFixed(0) + 'px,' + (crest(x) + 12).toFixed(0) + 'px)';
-  $('signName').textContent = name; $('signGrade').textContent = grade;
+  $('signName').textContent = name; $('signGrade').innerHTML = STRIDE.signPairs(grade, pct);
 }
 
 /* ---- round the track ------------------------------------------------------
@@ -1011,7 +1021,8 @@ window.render = function(raw) {
 
   $('sign').style.display = timed ? 'none' : '';
   if (planned) {
-    drawPath(s.phase === 'warmup' ? 0 : s.phase === 'cooldown' ? 1 : Math.min(1, s.plan.elapsed / (planTotal || 1)));
+    const at = s.phase === 'warmup' ? 0 : s.phase === 'cooldown' ? 1 : Math.min(1, s.plan.elapsed / (planTotal || 1));
+    drawPath(at);
     if (!timed) {
       $('segName').textContent = s.segment.name || planName;
       $('segMeta').textContent = (s.plan.loops ? 'lap ' + s.plan.lap + ' · ' : '') + planName + ' · ' +
@@ -1019,7 +1030,8 @@ window.render = function(raw) {
       const last = s.segment.index >= s.segment.count, now = s.plan.steps[s.segment.index - 1];
       plant(last || !now ? 1 : now.end / planTotal,
         last ? (s.plan.loops ? 'Round again' : 'Finish') : s.segment.nextName || (s.plan.steps[s.segment.index] || {}).label || 'Next',
-        last && !s.plan.loops ? '' : nextGrade(s) + '%');
+        last && !s.plan.loops ? '' : nextGrade(s),
+        STRIDE.progressPct(at, 1));   // Fork (ernie/stride), EV6: the marker's position
     }
   } else {
     drawLane(s.phase === 'warmup' ? 0 : s.session.lapFraction);
