@@ -72,8 +72,11 @@ class WorkoutHudTest {
     }
 
     @Test fun `a column is never narrower than its widest text plus padding, nor 44 dp`() {
-        // "bpm" and "HEART" at 12 sp measure well under 44 px: the floor wins.
-        assertEquals(44, HudFormat.columnMinWidth(listOf(22.4f, 38.9f), 4, 44))
+        // "bpm" (22.4) and "HEART" (38.9) at 12 sp: ceil(38.9) = 39, +2 antialiasing,
+        // +4 padding each side = 49, so the text wins over the floor.
+        assertEquals(49, HudFormat.columnMinWidth(listOf(22.4f, 38.9f), 4, 44))
+        // Both labels narrow enough (ceil(29.6) = 30, +2, +8 = 40) that the floor wins.
+        assertEquals(44, HudFormat.columnMinWidth(listOf(22.4f, 29.6f), 4, 44))
         // A wider text: ceil(50.2) = 51, +2 antialiasing, +4 padding each side.
         assertEquals(61, HudFormat.columnMinWidth(listOf(22.4f, 50.2f), 4, 44))
         assertEquals(44, HudFormat.columnMinWidth(emptyList(), 4, 44))
