@@ -33,6 +33,10 @@ android {
         // was still being shown four months and one published repo later.
         versionCode = 13
         versionName = "1.0.3"
+        // Fork (ernie/stride): console builds read 1.0.3-EV<n>, n from gradle.properties
+        // (strideEvVersion). Without the property there is no suffix, as upstream.
+        providers.gradleProperty("strideEvVersion").orNull?.takeIf { it.isNotBlank() }
+            ?.let { versionNameSuffix = "-EV" + it.trim() }
 
         buildConfigField("String", "MQTT_BROKER", secret("mqtt.broker", ""))
         buildConfigField("String", "MQTT_USER", secret("mqtt.user"))

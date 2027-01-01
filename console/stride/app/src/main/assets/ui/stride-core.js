@@ -22,7 +22,8 @@
    Modified in the fork ernie/stride (Apache-2.0 §4b): section 6d, the Apps
    panel, with its stub answers and its STRIDE export, each marked "Fork".
    Owner addition 2027-01-01: the panel lists only apps not hidden in
-   Settings → Apps.
+   Settings → Apps. Owner addition 2027-01-01: the profile screen's version
+   line (#verLine), filled in the same DOMContentLoaded block.
    =========================================================================== */
 (function (global) {
 'use strict';
@@ -1508,6 +1509,8 @@ function stub() {
   s.apps = function () { return '[]'; };
   s.launchApp = function () { return false; };
   s.setAppHidden = function (pkg, hidden) { console.log('Stride.setAppHidden', pkg, hidden); };
+  /* Fork (ernie/stride): the desktop is an upstream build, so no -EV suffix. */
+  s.about = function () { return JSON.stringify({ version: '1.0.3' }); };
 
   /* Two routes on the desktop, so the third control card and the route list can
      be designed and reviewed in a browser. Real ones come from the phone, and
@@ -1866,6 +1869,13 @@ if (typeof document !== 'undefined') {
       var b = document.getElementById(id);
       if (b) tap(b, openApps);
     });
+    /* Fork (ernie/stride): the version line on the profile screen, plain
+       text. BuildConfig.VERSION_NAME: 1.0.3-EV<n> on a console build. */
+    var ver = document.getElementById('verLine');
+    if (ver && global.Stride && global.Stride.about) {
+      try { ver.textContent = 'STRIDE ' + JSON.parse(global.Stride.about()).version; }
+      catch (e) {}
+    }
   });
 }
 

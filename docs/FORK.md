@@ -13,6 +13,12 @@ A private fork of STRIDE (Apache-2.0, github.com/keranm/strideApp), the replacem
 - UI: `console/stride/app/src/main/assets/ui/` with 7 theme pages (`clay`, `cluster`, `daylight`, `ember`, `original`, `pacer`, `vista`) plus the shared `stride-core.js` and `stride-settings.js`. Buttons are the same id in every page and theme-specific markup: a new button gets one line per page with that theme's class.
 - Builds: the fork-only workflow `.github/workflows/debug-build.yml` on `console` (unit tests + `assembleDebug`, one persistent debug key from the repo secret). Nobody builds locally; the dev box has no Android SDK.
 
+## Version line
+
+- Console builds read `<upstream version>-EV<n>` (EV = ErnieVerse), e.g. `1.0.3-EV1`; an upstream build has no suffix.
+- Bumping is one line per console build: `strideEvVersion` in `console/stride/gradle.properties`. `app/build.gradle.kts` turns it into `versionNameSuffix`; `versionName` stays upstream's.
+- Settings → About and the profile screen's version line (`#verLine`, filled by `stride-core.js`) both read `BuildConfig.VERSION_NAME` through `Stride.about()`.
+
 ## Hard rules
 
 - `targetSdk` stays 28. It is load-bearing: `BootReceiver` starts STRIDE at power-on through the API 28 allowance for background activity starts.

@@ -2,7 +2,7 @@
 <html lang="en">
 <!-- Modified in the fork ernie/stride (Apache-2.0 §4b): the APPS buttons
      (btnApps on the profile screen, btnAppsLive in the workout bar), bound in
-     stride-core.js §6d. -->
+     stride-core.js §6d; and the version line (verLine) on the profile screen. -->
 
 <head>
 <meta charset="utf-8">
@@ -475,6 +475,8 @@ button{font-family:inherit;color:inherit;background:none;border:none;text-align:
     <div class="row4" id="people"></div>
     <button class="key2" id="btnSettings"><span class="lab">SETTINGS</span></button>
     <button class="key2" id="btnApps" style="right:270px;top:660px"><span class="lab">APPS</span></button>
+    <!-- Fork (ernie/stride): version line, filled by stride-core.js. -->
+    <div class="cap" id="verLine" style="font-size:16px;left:24px;bottom:12px;opacity:.55;pointer-events:none"></div>
   </div>
 
 
