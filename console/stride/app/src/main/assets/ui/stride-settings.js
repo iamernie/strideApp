@@ -23,7 +23,8 @@
 
    Modified in the fork ernie/stride (Apache-2.0 §4b), owner addition
    2027-01-01: the Apps section (which installed apps the Apps panel offers),
-   present only when there is an app to list. Marked "Fork (ernie/stride)".
+   present only when there is an app to list. EV4: Display → Card position,
+   the floating workout HUD's corner. Marked "Fork (ernie/stride)".
    =========================================================================== */
 (function (global) {
   'use strict';
@@ -1050,6 +1051,13 @@
     g.appendChild(row('Keep the screen on while working out',
       'Off lets it sleep even mid-workout, which saves the panel on long sessions.',
       toggle('keep_awake', S.keep_awake !== false)));
+    /* Fork (ernie/stride), EV4: the floating workout HUD's corner. The same
+       stored value a drag of the card snaps to (HudCorner, WorkoutHud.kt). */
+    g.appendChild(row('Card position',
+      'Where the workout card floats over other apps. Dragging the card moves it too.',
+      segment('hud_corner', [['top-left', 'Top left'], ['top-right', 'Top right'],
+        ['bottom-left', 'Bottom left'], ['bottom-right', 'Bottom right']],
+        S.hud_corner || 'top-right')));
     sc.appendChild(g);
   }
 

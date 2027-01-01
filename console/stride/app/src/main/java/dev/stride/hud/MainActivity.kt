@@ -493,7 +493,8 @@ class MainActivity : Activity() {
     // Fork (ernie/stride): the floating workout HUD over other apps (WorkoutHud).
     private val hud by lazy {
         WorkoutHud(applicationContext, { lastSnap }, { session },
-            { cfg.units() == "mi" }, { chosenUi() })
+            { cfg.units() == "mi" }, { chosenUi() },
+            { cfg.hudCorner() }, { cfg.set(Settings.HUD_CORNER, it) })
     }
 
     /**

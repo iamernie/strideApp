@@ -2,6 +2,16 @@
 
 The fork's own record. Every build that reaches the treadmill gets an entry here, in the same commit that bumps `strideEvVersion` in `console/stride/gradle.properties`. Upstream's own releases stay in `RELEASE_NOTES.md`; this file lists only what the fork adds or changes on top of them. Scheme: the upstream version, then `-EV<n>`; `n` goes up by one per console build.
 
+## 1.0.3-EV4 (2027-01-01)
+
+Base: upstream 1.0.3 (keranm/strideApp) plus the FitPro 2 cold-start fix.
+
+### Changed
+- Floating workout HUD: the card is 330 dp wide so the labels read in full (SPEED, INCLINE, DISTANCE, HEART); labels and units are larger (12 sp); the heart-rate column has a HEART label and a bpm unit like the others (a dash until a strap reads); PAUSED is drawn smaller so it fits its column.
+- Floating workout HUD: the collapse button is a chevron toward the screen edge instead of a minus.
+- Floating workout HUD: the card and the collapsed dot can be dragged; on release they snap to the nearest screen corner, which is remembered across restarts and in every theme. It keeps clear of the status and navigation bars (24 dp top and bottom, 16 dp at the sides).
+- Settings → Display gets "Card position" (top left, top right, bottom left, bottom right; default top right), the same stored corner the drag writes.
+
 ## 1.0.3-EV3 (2027-01-01)
 
 Base: upstream 1.0.3 (keranm/strideApp) plus the FitPro 2 cold-start fix.
@@ -10,7 +20,7 @@ Base: upstream 1.0.3 (keranm/strideApp) plus the FitPro 2 cold-start fix.
 - Floating workout HUD over other apps: speed, incline, distance, heart rate (a dash with no strap), RETURN to STRIDE, collapse to a round button showing the speed; the state is remembered across workouts. It shows only while another app is in front and the workout is running or paused (PAUSED replaces the speed). Follows the selected theme, card background about 88 percent opaque.
 - The Apps panel takes the selected theme's colours (text, dim text, surface, accent, border) instead of the neutral grey; layout unchanged.
 
-## 1.0.3-EV2 (2027-01-01, installed)
+## 1.0.3-EV2 (2027-01-01)
 
 Base: upstream 1.0.3 plus the FitPro 2 cold-start fix.
 

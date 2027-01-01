@@ -71,6 +71,39 @@ class WorkoutHudTest {
         assertEquals(HudTheme.NEUTRAL, HudTheme.of(null))
     }
 
+    @Test fun `corner parse keeps the four names and defaults to top-right`() {
+        HudCorner.ALL.forEach { assertEquals(it, HudCorner.parse(it)) }
+        assertEquals("top-right", HudCorner.parse(null))
+        assertEquals("top-right", HudCorner.parse(""))
+        assertEquals("top-right", HudCorner.parse("middle"))
+        assertTrue(HudCorner.isRight("bottom-right"))
+        assertFalse(HudCorner.isRight("top-left"))
+        assertTrue(HudCorner.isBottom("bottom-left"))
+        assertFalse(HudCorner.isBottom("top-right"))
+    }
+
+    @Test fun `snap goes to the corner of the quarter holding the centre`() {
+        assertEquals("top-left", HudCorner.nearest(100f, 100f, 1280f, 800f))
+        assertEquals("top-right", HudCorner.nearest(1100f, 100f, 1280f, 800f))
+        assertEquals("bottom-left", HudCorner.nearest(100f, 700f, 1280f, 800f))
+        assertEquals("bottom-right", HudCorner.nearest(1100f, 700f, 1280f, 800f))
+        assertEquals("bottom-right", HudCorner.nearest(640f, 400f, 1280f, 800f))
+    }
+
+    @Test fun `a press within 12 px is not a drag`() {
+        assertFalse(HudCorner.isDrag(0f, 0f, 12f))
+        assertFalse(HudCorner.isDrag(12f, -12f, 12f))
+        assertTrue(HudCorner.isDrag(13f, 0f, 12f))
+        assertTrue(HudCorner.isDrag(0f, -13f, 12f))
+    }
+
+    @Test fun `the chevron points at the edge the card folds toward`() {
+        assertEquals("›", HudCorner.chevron("top-right"))
+        assertEquals("›", HudCorner.chevron("bottom-right"))
+        assertEquals("‹", HudCorner.chevron("top-left"))
+        assertEquals("‹", HudCorner.chevron("bottom-left"))
+    }
+
     @Test fun `the card is drawn at about 88 percent alpha, colours opaque`() {
         val p = HudTheme.of("clay")
         assertEquals(0xFF, p.text ushr 24)

@@ -36,7 +36,8 @@ import org.json.JSONObject
  * database to maintain.
  *
  * Modified in the fork ernie/stride (Apache-2.0 §4b): `hidden_apps`, the apps
- * kept off the Apps panel, marked "Fork (ernie/stride)".
+ * kept off the Apps panel, and `hud_corner`, the floating HUD's corner,
+ * marked "Fork (ernie/stride)".
  */
 class Settings(context: Context) {
 
@@ -96,6 +97,10 @@ class Settings(context: Context) {
         // --- apps panel (Fork (ernie/stride)) ---
         /** Package names kept off the Apps panel, stored as a JSON array string. */
         const val HIDDEN_APPS = "hidden_apps"
+
+        // --- workout HUD (Fork (ernie/stride), EV4) ---
+        /** Corner of the floating HUD: "top-left" | "top-right" | "bottom-left" | "bottom-right". */
+        const val HUD_CORNER = "hud_corner"
 
         /**
          * How fast a guided walk may move the deck, as three named presets
@@ -433,6 +438,11 @@ class Settings(context: Context) {
         (0 until a.length()).map { a.getString(it) }
     }.getOrDefault(emptyList())
 
+    // --- workout HUD (Fork (ernie/stride), EV4) ----------------------------------
+
+    /** Written by Settings → Display → Card position and by the HUD's drag snap. */
+    fun hudCorner(): String = HudCorner.parse(prefs.getString(HUD_CORNER, HudCorner.DEFAULT))
+
     // --- the whole thing, for the settings screen ------------------------------
 
     /**
@@ -482,6 +492,7 @@ class Settings(context: Context) {
         .put(KEEP_AWAKE, keepAwake())
         .put(PHONE_LINK, phoneLink())
         .put(HIDDEN_APPS, JSONArray(hiddenApps()))   // Fork (ernie/stride)
+        .put(HUD_CORNER, hudCorner())                // Fork (ernie/stride)
 
     /**
      * Save one value, typed by what the key expects rather than by what

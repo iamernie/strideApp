@@ -63,15 +63,31 @@ A floating card over other apps while a workout runs behind them: speed, incline
 - Values: `MainActivity.lastSnap`, the Snapshot the page renders. Speed is `Snapshot.speed` (the setpoint), incline `Snapshot.incline`, distance `Snapshot.distance` (km/mi, 2 decimals), heart rate `Snapshot.pulse`; no reading (no strap, no grips) shows "—". Units follow Settings → units.
 - Show rule: armed in `onStop` when the session is a workout (warm-up, running, cool-down or paused); removed in `onResume` and `onDestroy`. A 1 s main-thread tick re-reads the session: **paused shows PAUSED in place of the speed, RETURN still works** (owner ruling 2027-01-01); summary and welcome (home, idle) remove it and stop the tick.
 - RETURN: `startActivity(MainActivity, NEW_TASK | SINGLE_TOP | REORDER_TO_FRONT)` from the application context, the notification's intent plus reorder; allowed from the background by SYSTEM_ALERT_WINDOW.
-- Collapse: "–" folds the card to a 56 dp round button showing the speed ("II" when paused); a tap unfolds it. Remembered across workouts in the private preferences file `stride_hud` (key `collapsed`).
+- Collapse: the chevron (EV4; "–" before) folds the card to a 56 dp round button showing the speed ("II" when paused); a tap unfolds it. Remembered across workouts in the private preferences file `stride_hud` (key `collapsed`).
 - Theme (owner steering 2027-01-01): the card follows `chosenUi()` through a static table in `HudTheme` copied from each page's `:root` variables (card, text, dim, accent, border, radius), the card at alpha 0xE0 (≈0.88), text opaque. Unknown theme: the neutral dark card.
 - Display rules: the window exists only while STRIDE is not in front, sends no key events, and does not touch MainActivity's window, brightness or keep-screen-on.
 
+EV4 (owner decisions 2027-01-01, after the first run on the console):
+
+- Layout: the expanded window is a fixed 330 dp wide (it was `WRAP_CONTENT`, which the platform first measures at its preferred dialog width: 264 px on the console, labels cut mid-word). Four columns SPEED, INCLINE, DISTANCE, HEART, each its content's width plus an equal share of the rest, single-line. HEART has the same shape as the others: a dash until a strap reads, unit bpm. Labels and units 12 sp; values 28 sp; PAUSED (a word, not a number) 20 sp. The collapse button is a chevron toward the screen edge (› on the right, ‹ on the left); the dot is unchanged.
+- Corner: one stored setting, `hud_corner` (`top-left` | `top-right` | `bottom-left` | `bottom-right`, default `top-right`), in the usual settings store, so it survives restarts and applies to every theme. Settings → Display → Card position writes it through `saveSetting`; the HUD reads it on every show and every 1 s tick, so a change applies on the next show.
+- Margins: 16 dp from the left or right edge (as before), 24 dp from the top or bottom. The window is laid out inside the system bars (`fitInsetsTypes` = system bars, and no `FLAG_LAYOUT_NO_LIMITS`), so it never sits under the status or navigation bar.
+- Drag: on the card's background and on the dot, never on RETURN or the chevron (clickable, they take their own touches). A press becomes a drag only past 12 px; a shorter press moves nothing and the dot's tap still expands it. A drag moves the window with `updateViewLayout`; on lift it snaps to the corner of the screen quarter holding the window's centre and stores that corner in `hud_corner`, the same value the Settings row shows. `FLAG_NOT_TOUCH_MODAL` is unchanged: touches outside the card still go to the app underneath.
+
+Test list additions (EV4):
+
+15. Card shows SPEED, INCLINE, DISTANCE, HEART in full; HEART shows "—" and bpm with no strap, the number once a strap reads.
+16. The collapse button is a chevron pointing at the nearer side edge.
+17. From each corner, drag the card to each other quarter and lift: it snaps there; Settings → Display → Card position shows the new corner.
+18. Drag, then tap RETURN and the chevron: both work. A short press (under 12 px) on the dot expands it without moving it.
+19. Change Card position in Settings, leave for Moonfin: the card appears in the chosen corner.
+20. Restart STRIDE (force-stop and relaunch), start a workout, leave: same corner.
+
 Test list (console on, nobody on the belt, belt at 2 km/h):
 
-7. Start a workout, Apps → Moonfin: the card at top-end in the chosen theme's colours, speed/incline/distance, "—" for heart rate with no strap.
+7. Start a workout, Apps → Moonfin: the card in the stored corner (default top-right) in the chosen theme's colours, speed/incline/distance, "—" for heart rate with no strap.
 8. Swipe and tap Moonfin outside the card, use the remote: Moonfin responds; the card never takes focus.
-9. "–" collapses; end the workout, start another, go to Moonfin: still collapsed. Tap expands.
+9. The chevron collapses; end the workout, start another, go to Moonfin: still collapsed. Tap expands.
 10. RETURN: STRIDE in its previous state, no black screen, the card gone.
 11. Pause (or pull the safety key) while in Moonfin: the card stays, PAUSED in place of the speed, RETURN works.
 12. Finish the workout from STRIDE, then open Moonfin: no card.
