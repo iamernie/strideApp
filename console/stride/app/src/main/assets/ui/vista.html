@@ -1,7 +1,8 @@
 <!doctype html>
 <html lang="en">
 <!-- Modified in the fork ernie/stride (Apache-2.0 §4b): the APPS button
-     (btnApps) on the profile screen, bound in stride-core.js §6d; and the version line (verLine) on the profile screen. -->
+     (btnApps) on the profile screen, bound in stride-core.js §6d; and the version line (verLine) on the profile screen.
+     The workout bar is re-spaced to fit APPS (btnAppsLive). -->
 
 <head>
 <meta charset="utf-8">
@@ -402,13 +403,16 @@ button{font-family:inherit;color:inherit;background:none;border:none;outline:non
     <div class="stat" style="left:1096px"><div class="k">HEART RATE</div><div class="v"><span id="hr"></span><small id="hrU">bpm</small></div></div>
   </div>
 
+  <!-- Fork (ernie/stride): bar re-spaced in the fork to fit APPS (btnAppsLive).
+       Upstream: PAUSE 20/176, four keys 138 every 152 from 210, FAN 818/190, STOP 1030/230. -->
   <div class="controls">
-    <button class="key" id="btnLead" style="left:20px;width:176px"><span id="leadLab">PAUSE</span></button>
-    <button class="key" id="btnSpeedDown" style="left:210px;width:138px"><i>&minus;</i>SPEED</button>
-    <button class="key" id="btnSpeedUp" style="left:362px;width:138px"><i>+</i>SPEED</button>
-    <button class="key" id="btnInclineDown" style="left:514px;width:138px"><i>&minus;</i>INCLINE</button>
-    <button class="key" id="btnInclineUp" style="left:666px;width:138px"><i>+</i>INCLINE</button>
-    <button class="key" id="btnFan" style="left:818px;width:190px">FAN<br><span class="lamp"></span><span class="lamp"></span><span class="lamp"></span><span class="lamp"></span></button>
+    <button class="key" id="btnLead" style="left:20px;width:150px"><span id="leadLab">PAUSE</span></button>
+    <button class="key" id="btnSpeedDown" style="left:184px;width:118px"><i>&minus;</i>SPEED</button>
+    <button class="key" id="btnSpeedUp" style="left:316px;width:118px"><i>+</i>SPEED</button>
+    <button class="key" id="btnInclineDown" style="left:448px;width:118px"><i>&minus;</i>INCLINE</button>
+    <button class="key" id="btnInclineUp" style="left:580px;width:118px"><i>+</i>INCLINE</button>
+    <button class="key" id="btnAppsLive" style="left:712px;width:118px">APPS</button>
+    <button class="key" id="btnFan" style="left:844px;width:164px">FAN<br><span class="lamp"></span><span class="lamp"></span><span class="lamp"></span><span class="lamp"></span></button>
     <button class="key red" id="btnStop" style="left:1030px;width:230px"><span id="redLab">STOP</span></button>
   </div>
 
