@@ -320,7 +320,11 @@ function panel(box) {
     shown: function () {
       p.lastStripKey = '';
       p.wantFit = true;
-      if (p.map) p.map.invalidateSize(false);
+      if (p.map) {
+        p.map.invalidateSize(false);
+        // The box has only just become visible: lay it out, then ask once more.
+        setTimeout(function () { if (p.map) { p.map.invalidateSize(false); place(); } }, 80);
+      }
       place();
     },
     length: length
