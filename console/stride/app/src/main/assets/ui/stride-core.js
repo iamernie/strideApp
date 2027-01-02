@@ -49,6 +49,9 @@
    key in routeBar), the library screen with its filter, GET and ON CONSOLE,
    by the contract written there; a GPX loop is never turned round
    (flow.toggleLoop); and a pretend library in the desktop stub.
+   Also EV14: section 6i, the route map in each theme's middle place (drawn
+   by stride-route.js), fed from setPlan() and adapt(); PREVIEW in routeBar;
+   LOOP on a GPX loop's card (loopMark); routeShape and tileBase in the stub.
    =========================================================================== */
 (function (global) {
 'use strict';
@@ -509,6 +512,7 @@ function resetDerived() { climbM = 0; lastDistance = 0; }
 function adapt(raw) {
   raw = raw || {};
   qpSeen(raw);   // Fork (ernie/stride), EV7: see quickPick()
+  rmSeen(raw);   // Fork (ernie/stride), EV14: the route map, section 6i
   var distance = raw.distance || 0;
   var incline  = raw.incline  || 0;
   var mode     = (raw.mode || 'welcome').toLowerCase();
@@ -780,6 +784,7 @@ var planByDistance = false;
 function setPlan(p) {
   planSteps = (p && p.steps) || [];
   planByDistance = !!(p && p.byDistance);
+  rmPlan(p);   // Fork (ernie/stride), EV14: the route map, section 6i
   return planSteps;
 }
 
@@ -1063,7 +1068,7 @@ function routeBar(on, render, clear) {
   if (!bar) {
     if (!on) return;
     bar = { on: false };
-    ['more', 'browse', 'edit'].forEach(function (k) {   // Fork (ernie/stride), EV14: browse
+    ['more', 'preview', 'browse', 'edit'].forEach(function (k) {   // Fork (ernie/stride), EV14: browse, preview
       var b = back.cloneNode(true);
       b.id = 'route-' + k;
       back.parentNode.insertBefore(b, back.nextSibling);
@@ -1071,6 +1076,7 @@ function routeBar(on, render, clear) {
     });
     tap(bar.edit, manageRoutes);
     tap(bar.browse, openLibrary);   // Fork (ernie/stride), EV14: see section 6h
+    tap(bar.preview, openPreview);  // Fork (ernie/stride), EV14: see section 6i
     tap(bar.more, function () { pageNo++; bar.clear(); bar.render(); });
     document.addEventListener('stride-settings-closed', function () {
       if (!bar.on) return;
@@ -1089,24 +1095,27 @@ function routeBar(on, render, clear) {
   step.classList.toggle('many', n > BIG);
   step.classList.toggle('few', !!on && n <= BIG);
   /* EV14: BROWSE sits between the other two when there is a library to ask,
-     so the keys share the room between BACK and BEGIN two or three ways. */
-  var shown = [bar.edit].concat(canBrowse() ? [bar.browse] : [], two ? [bar.more] : []);
+     and PREVIEW after it when any route has a map, so the keys share the room
+     between BACK and BEGIN up to four ways. */
+  var shown = [bar.edit].concat(canBrowse() ? [bar.browse] : [], on && rmAnyShape() ? [bar.preview] : [],
+                                two ? [bar.more] : []);
   var gap = 16, top = getComputedStyle(back).top, left = 0, wide = 0;
   if (on) {
     left = back.offsetLeft + back.offsetWidth + gap;
     wide = begin.offsetLeft - gap - left;
     wide = Math.min(320, (wide - gap * (shown.length - 1)) / shown.length);
   }
-  [bar.edit, bar.browse, bar.more].forEach(function (b) {
+  [bar.edit, bar.browse, bar.preview, bar.more].forEach(function (b) {
     var i = shown.indexOf(b), show = on && i >= 0;
     b.classList.toggle('gone', !show);
     b.style.cssText = show ? 'display:' + getComputedStyle(back).display + ';position:absolute;right:auto;bottom:auto;margin:0;' +
       'min-width:0;max-width:none;padding-left:0;padding-right:0;text-align:center;white-space:nowrap;letter-spacing:.06em;' +
       'top:' + top + ';left:' + (left + i * (wide + gap)) + 'px;width:' + wide + 'px;height:' + back.offsetHeight + 'px' : 'display:none';
     (b.querySelector('.lab') || b).textContent = b === bar.more ? 'MORE ' + (pageNo + 1) + '/' + Math.ceil(n / PER_PAGE)
-      : b === bar.browse ? 'BROWSE' : canFetch() ? 'ADD OR REMOVE' : 'MY ROUTES';
+      : b === bar.browse ? 'BROWSE' : b === bar.preview ? 'PREVIEW' : canFetch() ? 'ADD OR REMOVE' : 'MY ROUTES';
   });
-  if (!on) closeLibrary(true);   // EV14: leaving the picker takes the library with it
+  rmKey();   // EV14: PREVIEW only while the chosen route has a map
+  if (!on) { closeLibrary(true); closePreview(); }   // EV14: leaving the picker takes the library and the preview with it
   /* With nothing to pick, go straight to where routes come from: the library
      when there is one (EV14), Settings otherwise. */
   if (on && !was && !n) { if (canBrowse()) openLibrary(); else manageRoutes(); }
@@ -1684,6 +1693,34 @@ function stub() {
     }, 900);
   };
   s.removeRoute = function (id) { pretendGot = pretendGot.filter(function (x) { return x.id !== id; }); };
+
+  /* EV14: the route map on a desktop. A fetched route gets a made-up track
+     near where its name says (a loop round Exhibition Place for the 10K, a
+     line with hills for the others), so PREVIEW can be reviewed in a
+     browser. The tiles come straight from the tile server, the one host the
+     console itself ever asks. */
+  s.tileBase = function () { return 'https://tile.openstreetmap.org/'; };
+  s.routeShape = function (id) {
+    global.setTimeout(function () {
+      var libId = String(id).replace(/^gpx-/, ''), got = pretendGot.some(function (x) { return x.id === id; });
+      if (!got) { global.STRIDE.routeShaped({ ok: false, id: id }); return; }
+      var loop = libId === 'toronto-10k', shape = [], ele = [], m = 0, prev = null, R = 6371000, rad = Math.PI / 180;
+      for (var i = 0; i <= 400; i++) {
+        var t = i / 400, a = t * 2 * Math.PI;
+        var p = loop ? [43.6335 + 0.006 * Math.sin(a), -79.4180 + 0.02 * Math.cos(a) - 0.02]
+                     : [43.6460 + 0.02 * t, -79.4630 + 0.004 * Math.sin(t * 6)];
+        if (prev) {
+          var dl = (p[0] - prev[0]) * rad, dn = (p[1] - prev[1]) * rad;
+          var h = Math.sin(dl / 2) * Math.sin(dl / 2) + Math.cos(prev[0] * rad) * Math.cos(p[0] * rad) * Math.sin(dn / 2) * Math.sin(dn / 2);
+          m += 2 * R * Math.asin(Math.sqrt(h));
+        }
+        prev = p;
+        shape.push([p[0], p[1], m]);
+        ele.push([m, loop ? 76 + 2 * Math.sin(t * 12) : 90 + 30 * Math.sin(t * 3.1)]);
+      }
+      global.STRIDE.routeShaped({ ok: true, id: id, shape: shape, elevation: ele, loop: loop, distance_m: m });
+    }, 300);
+  };
 
   s.routes = function () {
     return JSON.stringify(pretendGot.concat([
@@ -3344,6 +3381,259 @@ function closeLibrary(quiet) {
 }
 
 /* ===========================================================================
+   6i. THE ROUTE MAP  (Fork, ernie/stride, EV14)
+   ---------------------------------------------------------------------------
+   Owner: "I want that map in the middle of the screen using the theme. Not a
+   big full screen image on its own." So the map is not a screen. Each page
+   has one empty element, #routeMap, in its live screen, and its CSS puts it
+   in the box where that theme draws a route's hills, with the theme's own
+   frame and colours. stride-route.js draws the panel inside it; this
+   section decides when it shows and keeps it fed.
+
+   When. While walking a route from a GPX file (Kotlin sends its id in the
+   plan: `route`, and `routeBack` for there and back), in the running and
+   paused phases, unless Settings, My routes says HILLS (`route_view`). A
+   route with no shape always shows its hills. OVERVIEW until the first metre
+   of the route, then FOLLOW. On the route picker, PREVIEW (a copy of the
+   page's BACK in the row between BACK and BEGIN) shows the chosen route's
+   map in the same place, over the picker's cards; its own BACK returns.
+
+   The shape is asked for once per route (Stride.routeShape, answered through
+   STRIDE.routeShaped) and kept for the rest of the page's life.
+
+   The contract:
+     #routeMap (.routemap)   the page's element: the box, placed by the page,
+                             in its live screen where the hills are. Shown
+                             with .on; .preview while on the route picker,
+                             moved to the setup screen for as long as that lasts
+     body.rm-live            the map is in the middle place; a page hides the
+                             hills it draws there
+     body.rm-preview         the picker is showing a preview; the cards
+                             (#shapes or #plans) and the extra keys are hidden
+                             here, and a page hides anything else of its own
+     #rmBack                 the preview's BACK, a copy of the page's
+   and inside #routeMap, stride-route.js's #rmHead, #rmName, #rmFigs, #rmMap,
+   #rmStrip, #rmAttr and #rmSays, coloured through --rm-line, --rm-ink,
+   --rm-fill, --rm-done and --rm-font (see that file's header).
+   Distances go through kmText(), so a walker in miles sees miles.
+   =========================================================================== */
+var rm = { el: null, home: null, next: null, panel: null, shapes: {}, asked: {}, items: {},
+           live: { id: '', back: false }, viewSet: 'map', on: '', preview: null, keyId: null, keyOk: false };
+
+function canMap() {
+  try { return typeof global.Stride.routeShape === 'function' && !!global.STRIDE_ROUTE; } catch (e) { return false; }
+}
+
+/* Layout only, at class weight; a page's #routeMap rules win. z-index 0 so
+   the panel stacks in page order: the coach, the paused card and the safety
+   screen that come after it in the page stay on top of it. */
+function rmCss() {
+  return '.routemap{position:absolute;display:none;overflow:hidden;z-index:0}' +
+    '.routemap.on{display:block}' +
+    '.routemap .rm-head{position:absolute;left:0;right:0;top:0;height:44px;display:flex;align-items:center;padding:0 16px}' +
+    '.routemap .rm-name{flex:1;min-width:0;font-size:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+    '.routemap .rm-figs{margin-left:16px;font-size:16px;white-space:nowrap}' +
+    '.routemap .rm-map{position:absolute;left:0;right:0;top:44px;bottom:25%}' +
+    '.routemap .rm-says{position:absolute;left:0;right:0;top:44px;bottom:25%;display:none;padding:40px 30px;text-align:center;font-size:18px;z-index:500}' +
+    '.routemap .rm-strip{position:absolute;left:0;bottom:0;width:100%;height:25%;display:block}' +
+    '.routemap .rm-attr{position:absolute;right:6px;bottom:calc(25% + 4px);padding:1px 6px;font:11px/15px sans-serif;' +
+    'background:rgba(255,255,255,.78);color:#333;z-index:500;pointer-events:none}';
+}
+
+/** The page's #routeMap, made into a panel the first time, or null on a page without one. */
+function rmFind() {
+  if (rm.el) return rm.el;
+  if (typeof document === 'undefined') return null;   // loaded by a test, with no page
+  var el = document.getElementById('routeMap');
+  if (!el || !canMap()) return null;
+  var st = document.createElement('style');
+  st.textContent = rmCss();
+  document.head.insertBefore(st, document.head.firstChild);   // first, so every page rule wins
+  rm.el = el;
+  rm.home = el.parentNode;
+  rm.next = el.nextSibling;
+  el.classList.add('routemap');
+  rm.panel = global.STRIDE_ROUTE.panel(el);
+  document.addEventListener('stride-settings-closed', function () { rm.viewSet = rmViewSetting(); });
+  return el;
+}
+
+function rmViewSetting() {
+  try { return JSON.parse(global.Stride.settingsJson() || '{}').route_view === 'hills' ? 'hills' : 'map'; }
+  catch (e) { return 'map'; }
+}
+
+/** A route as the list has it, without its shape. Kept, since it does not change under one id. */
+function rmItem(id) {
+  if (!id) return null;
+  if (rm.items[id]) return rm.items[id];
+  var found = null;
+  try {
+    JSON.parse(global.Stride.routes() || '[]').forEach(function (r) { if (r.id === id) found = r; });
+  } catch (e) {}
+  if (found) rm.items[id] = found;
+  return found;
+}
+
+function rmAsk(id) {
+  if (!id || rm.asked[id]) return;
+  rm.asked[id] = true;
+  try { global.Stride.routeShape(id); } catch (e) { routeShaped({ ok: false, id: id }); }
+}
+
+/* Kotlin's answer to Stride.routeShape(id). */
+function routeShaped(r) {
+  if (!r || !r.id) return;
+  rm.shapes[r.id] = r.ok && r.shape && r.shape.length >= 2 ? r : null;
+  if (rm.preview && rm.preview.id === r.id) {
+    if (rm.shapes[r.id]) rmFill(r.id, rm.preview.back, false, 0);
+    else rm.panel.says('This route has no map.');
+  }
+}
+
+/** Kotlin sent a plan: is it a route with a map? Called from setPlan(). */
+function rmPlan(p) {
+  rm.live = { id: (p && p.route) || '', back: !!(p && p.routeBack) };
+  rm.viewSet = rmViewSetting();
+  if (rm.live.id && canMap() && document.getElementById('routeMap')) rmAsk(rm.live.id);
+}
+
+/* The panel's route and header. `walked` only on the live screen. */
+function rmFill(id, back, live, d) {
+  var data = rm.shapes[id], item = rmItem(id) || {};
+  if (!data) return;
+  var loop = !!data.loop;
+  back = back && !loop;
+  rm.panel.route({ id: id, name: (item.name || 'Route') + (back ? ', there and back' : ''),
+                   shape: data.shape, elevation: data.elevation || [], loop: loop,
+                   distance_m: data.distance_m || data.shape[data.shape.length - 1][2], back: back });
+  var len = rm.panel.length();
+  var t = kmText(len / 1000) + ' · ' + Math.round(back ? loopedClimb(item) : (item.climb_m || 0)) + ' m climb';
+  if (live) t += ' · ' + kmText(Math.min(len, d || 0) / 1000) + ' walked';
+  rm.panel.figures(t);
+}
+
+function rmShow(kind) {
+  var was = rm.on;
+  rm.on = kind || '';
+  rm.el.classList.toggle('on', !!kind);
+  document.body.classList.toggle('rm-live', kind === 'live');
+  document.body.classList.toggle('rm-preview', kind === 'preview');
+  if (kind && was !== kind) rm.panel.shown();
+}
+
+/** Every frame, from adapt() (or straight from a page that skips it). */
+function rmSeen(raw) {
+  if (!rmFind()) return;
+  raw = raw || {};
+  var mode = String(raw.mode || 'welcome').toLowerCase();
+  rmKey();
+  if (rm.preview) {
+    if (mode === 'welcome') return;
+    closePreview(true);
+  }
+  var id = rm.live.id, d = raw.planElapsed || 0;
+  var want = (mode === 'running' || mode === 'paused') && (raw.segments || 0) > 0 &&
+             !!id && !!rm.shapes[id] && rm.viewSet !== 'hills';
+  if (want) {
+    if (rm.on !== 'live') rmShow('live');
+    rmFill(id, rm.live.back, true, d);
+    rm.panel.view(mode === 'running' && d > 0 ? 'follow' : 'overview');
+    rm.panel.at(d);
+  } else if (rm.on === 'live') {
+    rmShow('');
+  }
+}
+
+/* The route chosen on the picker: STRIDE.flow's, or, in Original, which keeps
+   its own choice, what that page's hook says (window.strideChosenRoute). */
+function rmChosen() {
+  if (lastFlow) return { id: lastFlow.route, loop: lastFlow.loop };
+  if (typeof global.strideChosenRoute === 'function') {
+    try { return global.strideChosenRoute() || null; } catch (e) {}
+  }
+  return null;
+}
+
+/** PREVIEW is there only while the chosen route has a map. */
+function rmKey() {
+  if (!bar || !bar.preview) return;
+  var c = bar.on ? rmChosen() : null, id = c ? c.id : null;
+  if (id !== rm.keyId) {
+    rm.keyId = id;
+    var item = rmItem(id);
+    rm.keyOk = !!(item && item.hasShape);
+  }
+  bar.preview.style.visibility = bar.on && rm.keyOk ? '' : 'hidden';
+}
+
+/** Whether PREVIEW needs a place in the row at all: any route with a map, on a page with the panel. */
+function rmAnyShape() {
+  if (!canMap() || !document.getElementById('routeMap')) return false;
+  try {
+    return JSON.parse(global.Stride.routes() || '[]').some(function (r) { return !!r.hasShape; });
+  } catch (e) { return false; }
+}
+
+function openPreview() {
+  var f = rmChosen();
+  if (!f || !f.id || rm.preview || !rmFind()) return;
+  f = { route: f.id, loop: !!f.loop };
+  var item = rmItem(f.route);
+  if (!item || !item.hasShape) return;
+  var back = document.getElementById('btnBack');
+  var scr = back;
+  while (scr && !(scr.classList && scr.classList.contains('screen'))) scr = scr.parentNode;
+  scr = scr || document.body;
+  rm.preview = { id: f.route, back: !!(f.loop && !item.loop), hid: [] };
+  [document.getElementById('shapes') || document.getElementById('plans'),
+   bar && bar.edit, bar && bar.browse, bar && bar.preview, bar && bar.more].forEach(function (e) {
+    if (!e) return;
+    rm.preview.hid.push([e, e.style.visibility]);
+    e.style.visibility = 'hidden';
+  });
+  scr.appendChild(rm.el);
+  rm.el.classList.add('preview');
+  // Its own BACK, over the page's, so the page's BACK keeps its one job.
+  var k = back.cloneNode(true), x = 0, y = 0;
+  k.id = 'rmBack';
+  k.classList.remove('gone');
+  (k.querySelector('.lab') || k).textContent = 'BACK';
+  for (var e = back; e && e !== document.body; e = e.offsetParent) { x += e.offsetLeft; y += e.offsetTop; }
+  k.style.cssText = 'position:absolute;right:auto;bottom:auto;margin:0;left:' + x + 'px;top:' + y + 'px;' +
+    'width:' + back.offsetWidth + 'px;height:' + back.offsetHeight + 'px;display:' +
+    (getComputedStyle(back).display === 'none' ? 'block' : getComputedStyle(back).display);
+  tap(k, function () { closePreview(); });
+  scr.appendChild(k);
+  rm.preview.key = k;
+  rmShow('preview');
+  if (rm.shapes[f.route]) rmFill(f.route, rm.preview.back, false, 0);
+  else { rm.panel.says('Getting the map…'); rmAsk(f.route); }
+  rm.panel.view('overview');
+  rm.panel.at(0);
+}
+
+/* BACK on the preview, or the picker going away underneath it. */
+function closePreview() {
+  var p = rm.preview;
+  if (!p) return;
+  rm.preview = null;
+  p.hid.forEach(function (h) { h[0].style.visibility = h[1]; });
+  if (p.key && p.key.parentNode) p.key.parentNode.removeChild(p.key);
+  rm.panel.says('');
+  rm.el.classList.remove('preview');
+  rmShow('');
+  rm.home.insertBefore(rm.el, rm.next && rm.next.parentNode === rm.home ? rm.next : null);
+  rmKey();
+}
+
+/** Is this route a GPX loop? For the card's mark. */
+function rmIsLoop(id) {
+  var item = rmItem(id);
+  return !!(item && item.loop && item.hasShape);
+}
+
+/* ===========================================================================
    7. DESKTOP DEMO
    ---------------------------------------------------------------------------
    Only runs when the bridge is a stub, so it can never fight the real
@@ -3520,8 +3810,12 @@ function loopedClimb(r) {
   return m;
 }
 
-/** Markup for the mark. `on` lights it. Every UI styles `.loop` itself. */
-function loopMark(on) {
+/** Markup for the mark. `on` lights it. Every UI styles `.loop` itself.
+ *  Fork (ernie/stride), EV14: given the route's `id`, a GPX loop gets a mark
+ *  that says LOOP (`.loop.lap`) instead, which only picks the route: a loop
+ *  already ends where it began, so there is no out and back to offer. */
+function loopMark(on, id) {
+  if (id && rmIsLoop(id)) return '<span class="loop lap"><b>LOOP</b></span>';
   return '<span class="loop' + (on ? ' on' : '') + '">' +
          '<svg viewBox="0 0 24 24"><path d="' + LOOP_PATH + '"/></svg></span>';
 }
@@ -3572,6 +3866,13 @@ global.STRIDE = {
   closeLibrary: closeLibrary,
   libraryListed: libraryListed,
   libraryFetched: libraryFetched,
+  /* Fork (ernie/stride), EV14: the route map, section 6i. */
+  canMap: canMap,
+  routeShaped: routeShaped,
+  routeMapSeen: rmSeen,       // for a page that skips adapt()
+  routeMapPlan: rmPlan,       // for a page that skips setPlan()
+  openPreview: openPreview,
+  closePreview: closePreview,
   loopMark: loopMark,
   tappedLoop: tappedLoop,
   loopedClimb: loopedClimb,

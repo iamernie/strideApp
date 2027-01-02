@@ -10,7 +10,8 @@
      EV10: each walker's place in a program, SKIP THIS DAY, and My progress
      (RESTART PROGRAM, DO THIS ONE AGAIN, the last sessions' numbers).
      EV12: the heart chip in the run strip, and the strap line on the warning card.
-     EV14: the route library's colours (the screen itself is stride-core.js §6h). -->
+     EV14: the route library's colours (the screen itself is stride-core.js §6h).
+     EV14: the route map (#routeMap, stride-core.js §6i, drawn by stride-route.js) in the hills' place. -->
 
 <head>
 <meta charset="utf-8">
@@ -380,6 +381,26 @@ button{font-family:inherit;font-weight:700;color:inherit;background:none;border:
 #libScreen .libcard .get{right:22px;bottom:22px;font-size:17px}
 #libScreen .libcard .get.on{opacity:1;background-image:url(clay/slab-sea.webp);color:var(--light)}
 #libEmpty{color:var(--dim);opacity:1}
+
+/* ---- the route map (Fork (ernie/stride), EV14) ----------------------------
+   In the place, where the hills are modelled, on a card of the same paper as
+   the rest of the console. The sky and the readings above it stay as they are. */
+#routeMap{left:40px;top:256px;width:1200px;height:408px;border-radius:28px;background:var(--card);border:3px solid var(--line);
+  box-shadow:0 6px 0 rgba(29,47,58,.12),0 12px 26px rgba(29,47,58,.2);
+  --rm-line:#f07b1d;--rm-ink:#1d2f3a;--rm-fill:rgba(31,87,119,.2);--rm-done:rgba(201,68,63,.42);--rm-font:700 15px "Space Grotesk",sans-serif}
+#rmHead{color:var(--ink);padding:0 22px}
+#rmName{font-size:24px}
+#rmFigs{font-size:18px;color:var(--dim)}
+#rmMap{background:#e6e0cf}
+#rmStrip{background:var(--paper);border-top:2px solid var(--line)}
+#rmSays{color:var(--dim)}
+body.rm-live #journey,body.rm-live #land{visibility:hidden}
+body.rm-preview #shapeAsk,body.rm-preview #mins{visibility:hidden}
+/* A GPX loop's mark says LOOP: it only picks the route. */
+.shapes .loop.lap{width:auto;padding:0 18px}
+.shapes .loop.lap b{display:block;font-size:17px;line-height:72px;letter-spacing:.08em;color:#6b7a80}
+.shapes .pick .loop.lap b{color:#d5e2e8}
+.many .shapes .loop.lap b{line-height:64px}
 </style>
 </head>
 <body class="setup">
@@ -498,6 +519,9 @@ button{font-family:inherit;font-weight:700;color:inherit;background:none;border:
     <div class="stat"><div class="k">HEART RATE</div><div class="v"><span id="hr"></span></div></div>
   </div>
 
+  <!-- Fork (ernie/stride), EV14: the route map, filled by stride-core.js §6i. -->
+  <div id="routeMap"></div>
+
   <div class="coach" id="coach"><div class="w">COACH</div><div class="x">TAP TO CLOSE</div><div class="t" id="coachText"></div></div>
 
   <!-- Fork (ernie/stride): bar re-spaced in the fork to fit APPS (btnAppsLive).
@@ -556,6 +580,7 @@ button{font-family:inherit;font-weight:700;color:inherit;background:none;border:
 <div class="sleep" id="sleep"><img src="clay/moon.webp" alt=""><div class="t" id="sleepClock">&mdash;</div><div class="w">Tap to wake</div></div>
 
 <script src="stride-core.js"></script>
+<script src="stride-route.js"></script>
 <script src="stride-settings.js"></script>
 <script>
 const standalone = STRIDE.stub();
@@ -920,7 +945,7 @@ function card(name, blurb, e, chosen, onPick, routeId) {
   const b = document.createElement('button');
   b.className = 'slab' + (chosen ? ' pick' : '');
   b.innerHTML = '<span class="nm">' + STRIDE.esc(name) + '</span><span class="bl">' + STRIDE.esc(blurb) + '</span>' +
-    (routeId ? STRIDE.loopMark(flow.looped(routeId)) : '') + '<canvas width="330" height="' + (routeId ? 156 : 112) + '"></canvas>';
+    (routeId ? STRIDE.loopMark(flow.looped(routeId), routeId) : '') + '<canvas width="330" height="' + (routeId ? 156 : 112) + '"></canvas>';
   miniature(b.querySelector('canvas'), e, SEA, CORAL);
   tap(b, (ev) => {
     // One handler for both halves of the card. See stride-core tappedLoop().

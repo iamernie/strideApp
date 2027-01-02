@@ -42,7 +42,8 @@ import org.json.JSONObject
  * walker's `max_kph`, and (EV10) `program_progress` and `program_history`,
  * each walker's place and sessions in each program, kept through a settings
  * reset, and a setter for `max_kph`, and (EV14) `route_library_url`, where
- * BROWSE finds the route library,
+ * BROWSE finds the route library, and `route_view`, the map or the hills
+ * while walking a route with a map,
  * marked "Fork (ernie/stride)".
  */
 class Settings(context: Context) {
@@ -125,6 +126,8 @@ class Settings(context: Context) {
         // --- route library (Fork (ernie/stride), EV14) ---
         /** The library's index.json. Blank means [Library.DEFAULT_URL]. */
         const val ROUTE_LIBRARY_URL = "route_library_url"
+        /** "map" or "hills": what the middle of the screen shows on a route that has a map. */
+        const val ROUTE_VIEW = "route_view"
 
         /**
          * How fast a guided walk may move the deck, as three named presets
@@ -533,6 +536,9 @@ class Settings(context: Context) {
     fun routeLibraryUrl(): String =
         prefs.getString(ROUTE_LIBRARY_URL, "")?.trim()?.takeIf { it.isNotEmpty() } ?: Library.DEFAULT_URL
 
+    /** The map unless somebody chose the hills. Slopes-only routes show their hills whatever this says. */
+    fun routeView(): String = if (prefs.getString(ROUTE_VIEW, "map") == "hills") "hills" else "map"
+
     // --- the whole thing, for the settings screen ------------------------------
 
     /**
@@ -587,6 +593,7 @@ class Settings(context: Context) {
         .put(PROGRAMS_ON, programsOn())              // Fork (ernie/stride), EV9
         .put(PROGRAM_BANNER_EVERY, programBannerEvery())   // Fork (ernie/stride), EV9
         .put(ROUTE_LIBRARY_URL, routeLibraryUrl())   // Fork (ernie/stride), EV14
+        .put(ROUTE_VIEW, routeView())                // Fork (ernie/stride), EV14
 
     /**
      * Save one value, typed by what the key expects rather than by what

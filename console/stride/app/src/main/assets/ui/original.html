@@ -8,7 +8,9 @@
      EV13: training programs (stride-core.js §6f, §6g): the Programs card on
      step 2, steps 4 to 6 (the list, one session, My progress) with their keys,
      and the run strip in the hero's place.
-     EV14: the route library's colours (the screen itself is stride-core.js §6h). -->
+     EV14: the route library's colours (the screen itself is stride-core.js §6h).
+     EV14: the route map (#routeMap, stride-core.js §6i, drawn by stride-route.js) in the path's place,
+     with window.strideChosenRoute for PREVIEW and the two calls this page makes instead of adapt() and setPlan(). -->
 
 <head>
 <meta charset="utf-8">
@@ -593,6 +595,26 @@ button.pulse{animation:pulse .9s ease-out 2}
 #libScreen .libcard .get{font-size:14px;letter-spacing:.14em}
 #libScreen .libcard .get.on{opacity:1;color:var(--accent);border-color:var(--accent);background:rgba(57,224,255,.16)}
 #libEmpty{color:var(--ink-dim);opacity:1}
+
+/* ---- the route map (Fork (ernie/stride), EV14) ----------------------------
+   The path's box between the two arcs: navy glass with a cyan rim, the street
+   map dimmed to the night, the strip in the track's cyan. */
+#routeMap{left:274px;top:62px;width:732px;height:404px;border-radius:18px;border:1px solid rgba(57,224,255,.35);
+  background:radial-gradient(ellipse 600px 300px at 50% 40%,rgba(28,58,140,.5),rgba(10,21,51,.9)),var(--bg-0);
+  box-shadow:0 0 24px rgba(57,224,255,.12);
+  --rm-line:#f07b1d;--rm-ink:#39e0ff;--rm-fill:rgba(77,143,200,.28);--rm-done:rgba(93,255,155,.3);--rm-font:13px "Helvetica Neue",Arial,sans-serif}
+#rmHead{color:var(--ink)}
+#rmName{font-size:20px;font-weight:300;letter-spacing:.02em}
+#rmFigs{font-size:15px;color:var(--ink-dim)}
+#rmMap{background:#0a1533}
+#rmMap .leaflet-tile-pane{filter:brightness(.62) saturate(.55) hue-rotate(-8deg)}
+#rmStrip{background:rgba(5,11,31,.75);border-top:1px solid rgba(57,224,255,.2)}
+#rmSays{color:var(--ink-dim)}
+#rmAttr{background:rgba(5,11,31,.8);color:var(--ink-dim)}
+body.rm-live #path{visibility:hidden}
+body.rm-preview #askShape{visibility:hidden}
+.plan .loop.lap{width:auto;padding:0 12px}
+.plan .loop.lap b{display:block;font-size:13px;line-height:48px;letter-spacing:.14em;font-weight:400;color:var(--ink-faint)}
 </style>
 </head>
 <body>
@@ -795,6 +817,9 @@ button.pulse{animation:pulse .9s ease-out 2}
     </div>
   </div>
 
+  <!-- Fork (ernie/stride), EV14: the route map in the path's place, filled by stride-core.js §6i. -->
+  <div id="routeMap"></div>
+
   <div class="strip">
     <div class="metric"><div class="k">Elapsed</div><div class="v" id="elapsed">0:00</div></div>
     <div class="metric"><div class="k">Distance</div><div class="v"><span id="distance">0</span><small data-u="distm">m</small></div></div>
@@ -888,6 +913,7 @@ button.pulse{animation:pulse .9s ease-out 2}
 </div>
 
 <script src="stride-core.js"></script>
+<script src="stride-route.js"></script>
 <script src="stride-settings.js"></script>
 <script>
 /* The Kotlin side calls window.render(state) at ~5 Hz. `Stride` is the
@@ -1023,6 +1049,9 @@ let chosenRoute = null;
    A decision about this walk, not about the route, so it is never stored and
    it does not follow you to a different one. */
 let chosenLoop = false;
+/* Fork (ernie/stride), EV14: this page keeps its own choice rather than
+   STRIDE.flow's, so the route map's PREVIEW asks here (stride-core.js §6i). */
+window.strideChosenRoute = function(){ return { id: chosenRoute, loop: chosenLoop }; };
 /* 'shapes' or 'routes' — which set step four is showing. */
 let planMode = 'shapes';
 
@@ -1133,7 +1162,7 @@ function buildGuidedStep(){
                     '<div class="pb">' + STRIDE.kmText(km) + ' · ' +
                     Math.round(up) + ' m up' +
                     (on ? '<br>there and back' : '') + '</div>' +
-                    STRIDE.loopMark(on);
+                    STRIDE.loopMark(on, r.id);
       const cv = document.createElement('canvas');
       cv.width = 210; cv.height = 56;
       b.appendChild(cv);
@@ -1145,7 +1174,8 @@ function buildGuidedStep(){
         if (STRIDE.tappedLoop(e)){
           // Tapping the mark picks that route as well as looping it, the way
           // repeat on a music player applies to what is playing.
-          chosenLoop = r.id === chosenRoute ? !chosenLoop : true;
+          // Fork (ernie/stride), EV14: a GPX loop's mark says LOOP and only picks it.
+          chosenLoop = r.loop && r.hasShape ? false : r.id === chosenRoute ? !chosenLoop : true;
           chosenRoute = r.id;
           buildGuidedStep();
           return;
@@ -1421,6 +1451,7 @@ let planSteps = [], planName = '';
 let elevMarks = [];
 
 window.plan = function(p){
+  STRIDE.routeMapPlan(p);   // Fork (ernie/stride), EV14: this page skips setPlan(); see stride-core.js §6i
   planSteps = (p && p.steps) || [];
   planName = (p && p.name) || '';
   elevMarks = [];
@@ -1629,6 +1660,7 @@ window.coach = function(c){
 /* --- render -------------------------------------------------------------- */
 window.render = function(s){
   STRIDE.quickSeen(s);   // Fork (ernie/stride), EV7: this page skips adapt(), so the quick pick sees the targets here
+  STRIDE.routeMapSeen(s);   // Fork (ernie/stride), EV14: and the route map, §6i
   const mode = (s.mode || 'welcome').toLowerCase();
   showScreen(mode);
   $('dmk').classList.toggle('show', !!s.dmk);

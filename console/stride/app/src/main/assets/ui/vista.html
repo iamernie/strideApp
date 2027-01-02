@@ -8,7 +8,8 @@
      EV13: training programs (stride-core.js §6f, §6g): the Programs card, the
      list, one session and My progress steps with their keys, and the run strip
      in the segment's place over the sky.
-     EV14: the route library's colours (the screen itself is stride-core.js §6h). -->
+     EV14: the route library's colours (the screen itself is stride-core.js §6h).
+     EV14: the route map (#routeMap, stride-core.js §6i, drawn by stride-route.js) over the trail, between the panels. -->
 
 <head>
 <meta charset="utf-8">
@@ -410,6 +411,26 @@ button{font-family:inherit;color:inherit;background:none;border:none;outline:non
   background:linear-gradient(#ffc27d,#f39a45);box-shadow:0 7px 0 #a65f24,0 10px 12px rgba(0,0,0,.35),inset 0 2px 0 #ffe3bd}
 #libScreen .libcard .get.on{opacity:1;background:rgba(35,31,69,.12);box-shadow:none;color:#5b4f63}
 #libEmpty{color:var(--dim);opacity:1}
+
+/* ---- the route map (Fork (ernie/stride), EV14) ----------------------------
+   Where the trail winds, between the two glass panels, as a third pane of
+   the same glass. The sky and the grass stay round it; the strip is gold. */
+#routeMap{left:316px;top:136px;width:648px;height:396px;background:var(--glass);border-radius:20px;
+  box-shadow:0 8px 22px rgba(10,8,40,.45);
+  --rm-line:#f07b1d;--rm-ink:#ffc27d;--rm-fill:rgba(113,98,143,.5);--rm-done:rgba(246,165,82,.45);--rm-font:800 13px sans-serif}
+#routeMap .rm-head{height:46px;padding:0 20px}
+#routeMap .rm-map,#routeMap .rm-says{top:46px}
+#rmHead{color:var(--ink)}
+#rmName{font-size:22px;font-weight:800}
+#rmFigs{font-size:16px;font-weight:700;color:var(--dim)}
+#rmMap{background:#2a2750}
+#rmMap .leaflet-tile-pane{filter:brightness(.78) saturate(.7)}
+#rmStrip{background:rgba(28,26,61,.9);border-top:1px solid var(--line)}
+#rmSays{color:var(--dim)}
+#rmAttr{background:rgba(20,19,48,.82);color:var(--dim)}
+body.rm-live #journey{visibility:hidden}
+.shapes .loop.lap{width:auto;padding:0 16px}
+.shapes .loop.lap b{display:block;font-size:15px;line-height:70px;letter-spacing:.08em;color:#6d6074;font-weight:800}
 </style>
 </head>
 <body>
@@ -547,6 +568,9 @@ button{font-family:inherit;color:inherit;background:none;border:none;outline:non
     <div class="v"><span id="speed">0.0</span><small data-u="speed">km/h</small></div>
     <button class="try off" id="suggest"></button></div>
 
+  <!-- Fork (ernie/stride), EV14: the route map between the panels, filled by stride-core.js §6i. -->
+  <div id="routeMap"></div>
+
   <div class="coach" id="coach"><div class="w">COACH</div><div class="x">TAP TO CLOSE</div><div class="t" id="coachText"></div></div>
 
   <div class="dock">
@@ -623,6 +647,7 @@ button{font-family:inherit;color:inherit;background:none;border:none;outline:non
 <div class="sleep" id="sleep"><div class="t" id="sleepClock">&mdash;</div><div class="w">Tap to wake</div></div>
 
 <script src="stride-core.js"></script>
+<script src="stride-route.js"></script>
 <script src="stride-settings.js"></script>
 <script>
 const standalone = STRIDE.stub();
@@ -965,7 +990,7 @@ function card(name, blurb, e, chosen, onPick, routeId) {
   const h = hill(e, 300, 100, 10, 14), b = document.createElement('button');
   b.className = 'slab' + (chosen ? ' pick' : '');
   b.innerHTML = '<span class="nm">' + STRIDE.esc(name) + '</span><span class="bl">' + STRIDE.esc(blurb) + '</span>' +
-    (routeId ? STRIDE.loopMark(flow.looped(routeId)) : '') +
+    (routeId ? STRIDE.loopMark(flow.looped(routeId), routeId) : '') +
     '<svg viewBox="0 0 300 100" preserveAspectRatio="none"><path d="' + h.fill + '" fill="#3d3767"/>' +
     '<path d="' + h.line + '" fill="none" stroke="#ff9f4a" stroke-width="5" stroke-linejoin="round"/></svg>';
   tap(b, (ev) => {

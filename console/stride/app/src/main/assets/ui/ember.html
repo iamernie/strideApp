@@ -7,7 +7,8 @@
      EV13: training programs (stride-core.js §6f, §6g): the Programs card, the
      list, one session and My progress steps with their keys, and the run strip
      as a fourth hero.
-     EV14: the route library's colours (the screen itself is stride-core.js §6h). -->
+     EV14: the route library's colours (the screen itself is stride-core.js §6h).
+     EV14: the route map (#routeMap, stride-core.js §6i, drawn by stride-route.js) in the hero's place. -->
 
 <head>
 <meta charset="utf-8">
@@ -550,6 +551,25 @@ button{font-family:inherit;color:inherit;background:none;border:none;
 #libScreen .libcard .get{font-size:15px;letter-spacing:.16em}
 #libScreen .libcard .get.on{opacity:1;border-color:var(--accent);color:var(--accent);background:#191410}
 #libEmpty{color:var(--dim);opacity:1}
+
+/* ---- the route map (Fork (ernie/stride), EV14) ----------------------------
+   The hero's own box, in the middle of the glow: a dark panel with the ember
+   hairline, the street map dimmed warm, the strip in amber. */
+#routeMap{left:352px;top:142px;width:576px;height:268px;background:var(--panel);border:1px solid var(--line);border-radius:8px;
+  --rm-line:#f07b1d;--rm-ink:#e0a458;--rm-fill:rgba(111,96,83,.34);--rm-done:rgba(224,164,88,.32);--rm-font:12px -apple-system,"Helvetica Neue",Arial,sans-serif}
+#routeMap .rm-head{height:38px}
+#routeMap .rm-map,#routeMap .rm-says{top:38px}
+#rmHead{color:var(--ink);border-bottom:1px solid var(--hair)}
+#rmName{font-size:17px;letter-spacing:.04em}
+#rmFigs{font-size:13px;color:var(--dim)}
+#rmMap{background:#1c1713}
+#rmMap .leaflet-tile-pane{filter:brightness(.6) sepia(.35) saturate(.7)}
+#rmStrip{background:rgba(11,10,9,.6);border-top:1px solid var(--hair)}
+#rmSays{color:var(--dim)}
+#rmAttr{background:rgba(19,17,16,.82);color:var(--dim)}
+body.rm-live #heroPath{visibility:hidden}
+.shapes .loop.lap{width:auto;padding:0 16px}
+.shapes .loop.lap b{display:block;font-size:13px;line-height:62px;letter-spacing:.16em;color:var(--dim);font-weight:600}
 </style>
 </head>
 <body>
@@ -710,6 +730,9 @@ button{font-family:inherit;color:inherit;background:none;border:none;
     <div class="n" id="warmNote">&mdash;</div>
   </div>
 
+  <!-- Fork (ernie/stride), EV14: the route map in the hero's place, filled by stride-core.js §6i. -->
+  <div id="routeMap"></div>
+
   <div class="coach" id="coach">
     <div class="w">COACH</div>
     <div class="x">TAP TO DISMISS</div>
@@ -792,6 +815,7 @@ button{font-family:inherit;color:inherit;background:none;border:none;
 </div>
 
 <script src="stride-core.js"></script>
+<script src="stride-route.js"></script>
 <script src="stride-settings.js"></script>
 <script>
 /* Kotlin calls window.render(state) at 5 Hz and window.plan(p) once per walk.
@@ -952,7 +976,7 @@ function shapeCard(name, blurb, points, chosen, onPick, routeId) {
   b.innerHTML =
     '<span class="nm">' + STRIDE.esc(name) + '</span>' +
     '<span class="bl">' + STRIDE.esc(blurb) + '</span>' +
-    (routeId ? STRIDE.loopMark(flow.looped(routeId)) : '') +
+    (routeId ? STRIDE.loopMark(flow.looped(routeId), routeId) : '') +
     '<svg viewBox="0 0 240 90" preserveAspectRatio="none">' +
       '<polyline points="' + pts + '" fill="none" stroke="' +
       (chosen ? '#e0a458' : '#4a443c') + '" stroke-width="2"/></svg>';

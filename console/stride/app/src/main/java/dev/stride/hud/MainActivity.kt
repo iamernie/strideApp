@@ -49,8 +49,10 @@ import kotlin.concurrent.thread
  * programSummary, resetProgram and restartSession calls (see ProgramHistory),
  * and (EV12) heart-rate control in programTick() on the strap's reading, with
  * its snapshot fields (see ProgramEngine.heart), and (EV14) the route library
- * bridge, libraryRoutes() and libraryFetch() (see Library, Gpx). Each change
- * is marked "Fork (ernie/stride)".
+ * bridge, libraryRoutes() and libraryFetch() (see Library, Gpx), and the
+ * route map: routeShape() and tileBase(), map tiles answered from disk or the
+ * tile server in shouldInterceptRequest (see Tiles), and the walked route's id
+ * in planJson(). Each change is marked "Fork (ernie/stride)".
  */
 class MainActivity : Activity() {
 
@@ -698,6 +700,8 @@ class MainActivity : Activity() {
      * decides which part of it you are standing on.
      */
     @Volatile private var route: Route? = null
+    /** Fork (ernie/stride), EV14: [route] is being walked there and back, for the map's dot. */
+    @Volatile private var routeBack = false
 
     @Volatile private var planSteps: List<Plan.Step> = emptyList()
     @Volatile private var stepIndex = -1
@@ -1182,6 +1186,36 @@ class MainActivity : Activity() {
             }
         }
 
+        /**
+         * EV14: one GPX route's track and heights, for the route map. Kept out
+         * of [routes] because they are thousands of numbers a route. On a
+         * thread like the library calls; the page hears back through
+         * `STRIDE.routeShaped` with `{ok, id, shape, elevation, loop, distance_m}`
+         * (the track one way, as stored) or `{ok:false, id}` for a route
+         * without one.
+         */
+        @JavascriptInterface fun routeShape(id: String) {
+            thread(name = "route-shape") {
+                val out = JSONObject().put("id", id)
+                val r = this@MainActivity.routes.byId(id)
+                val shape = r?.shape
+                if (r == null || shape == null) {
+                    out.put("ok", false)
+                } else {
+                    val s = org.json.JSONArray()
+                    shape.forEach { s.put(org.json.JSONArray().put(it.lat).put(it.lon).put(it.m)) }
+                    val e = org.json.JSONArray()
+                    r.elevation?.forEach { e.put(org.json.JSONArray().put(it.m).put(it.ele)) }
+                    out.put("ok", true).put("shape", s).put("elevation", e)
+                        .put("loop", r.loop).put("distance_m", r.distanceM)
+                }
+                toPage("STRIDE.routeShaped", out)
+            }
+        }
+
+        /** EV14: where the page asks for map tiles. Not a server: see [Tiles]. */
+        @JavascriptInterface fun tileBase(): String = Tiles.BASE
+
         @JavascriptInterface fun removeRoute(id: String) = this@MainActivity.routes.remove(id)
         @JavascriptInterface fun hiddenRoutes(): Int = this@MainActivity.routes.hiddenCount()
         @JavascriptInterface fun unhideRoutes() = this@MainActivity.routes.unhide()
@@ -1210,6 +1244,7 @@ class MainActivity : Activity() {
             val r = if (loop) found.outAndBack() else found
 
             route = r
+            routeBack = r !== found   // EV14: the map turns its dot round with the hills
             planLoops = false
             planLap = 1
             planElapsed = 0.0
@@ -2269,6 +2304,31 @@ class MainActivity : Activity() {
     /** Fork (ernie/stride), EV14: the last route library index that answered. See [Library.index]. */
     private fun libraryCache() = java.io.File(filesDir, "library-index.json")
 
+    /** EV14: the route map's tiles, kept under files/tiles. See [Tiles]. */
+    private val tiles by lazy { Tiles(java.io.File(filesDir, "tiles")) }
+
+    /**
+     * EV14: a map tile for the page, or null for every other request, which
+     * the WebView then loads as it always has. Called on the WebView's own
+     * worker thread, so waiting on the network here holds up that one tile
+     * and nothing else. A tile that cannot be had is a 404 the map draws grey.
+     */
+    private fun tileFor(url: String): android.webkit.WebResourceResponse? {
+        val k = Tiles.keyFor(url) ?: return if (url.startsWith(Tiles.BASE)) missing() else null
+        return try {
+            android.webkit.WebResourceResponse("image/png", null, java.io.ByteArrayInputStream(tiles.get(k)))
+        } catch (e: Tiles.Trouble) {
+            Log.i(TAG, "tile ${k.path}: ${e.message}")
+            missing()
+        } catch (e: Exception) {
+            Log.w(TAG, "tile ${k.path} failed", e)
+            missing()
+        }
+    }
+
+    private fun missing() = android.webkit.WebResourceResponse("image/png", null, 404, "Not Found",
+        emptyMap(), java.io.ByteArrayInputStream(ByteArray(0)))
+
     /** EV14: an answer for the page from a worker thread, the way fetchRoute sends its. */
     private fun toPage(fn: String, o: JSONObject) {
         val json = o.toString().replace(" ", "").replace(" ", "")
@@ -3302,6 +3362,10 @@ class MainActivity : Activity() {
                     if (planSteps.isNotEmpty()) pushPlan()
                     refit()
                 }
+
+                // Fork (ernie/stride), EV14: the route map's tiles. See tileFor().
+                override fun shouldInterceptRequest(view: WebView?, request: android.webkit.WebResourceRequest?): android.webkit.WebResourceResponse? =
+                    request?.url?.toString()?.let { tileFor(it) }
             }
             addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob ->
                 if (r - l != or - ol || b - t != ob - ot) refit()
@@ -4676,6 +4740,10 @@ class MainActivity : Activity() {
             // has to, because only one of the two can be integrated into an
             // elevation profile. See profile() in stride-core.js.
             .put("byDistance", route != null)
+            // Fork (ernie/stride), EV14: which route, so the page can ask for its
+            // map (routeShape), and whether it is walked there and back.
+            .put("route", route?.id ?: "")
+            .put("routeBack", route != null && routeBack)
             .put("steps", arr)
             .toString()
     }

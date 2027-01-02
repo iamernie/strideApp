@@ -7,7 +7,8 @@
      EV13: training programs (stride-core.js §6f, §6g): the Programs card, the
      list, one session and My progress steps with their keys, and the run strip
      in the title's place.
-     EV14: the route library's colours (the screen itself is stride-core.js §6h). -->
+     EV14: the route library's colours (the screen itself is stride-core.js §6h).
+     EV14: the route map (#routeMap, stride-core.js §6i, drawn by stride-route.js) in the hills' place. -->
 
 <head>
 <meta charset="utf-8">
@@ -496,6 +497,24 @@ button{font-family:inherit;color:inherit;background:none;border:none;text-align:
 #libScreen .libcard .get .lab{font-size:16px}
 #libScreen .libcard .get.on{opacity:1;background:var(--tint);color:#2f5a3e}
 #libEmpty{color:var(--dim);font-weight:600;opacity:1}
+
+/* ---- the route map (Fork (ernie/stride), EV14) ----------------------------
+   Where the paper hills are cut, as one more sheet laid on the page: card
+   paper, a soft drop shadow like the others, the strip in the hills' green. */
+#routeMap{left:66px;top:240px;width:1148px;height:316px;background:var(--card);border-radius:10px;
+  box-shadow:2px 4px 7px rgba(92,70,36,.32);
+  --rm-line:#f07b1d;--rm-ink:#22304a;--rm-fill:rgba(63,115,80,.26);--rm-done:rgba(63,115,80,.55);--rm-font:600 14px "Helvetica Neue",Arial,sans-serif}
+#routeMap .rm-head{height:40px}
+#routeMap .rm-map,#routeMap .rm-says{top:40px}
+#rmHead{color:var(--ink);border-bottom:1px solid var(--rule)}
+#rmName{font-size:20px;font-weight:700}
+#rmFigs{font-size:16px;font-weight:600;color:var(--dim)}
+#rmMap{background:var(--fill)}
+#rmStrip{background:var(--bg);border-top:1px solid var(--rule)}
+#rmSays{color:var(--dim);font-weight:600}
+body.rm-live #hills{visibility:hidden}
+.shapes .loop.lap{width:auto;padding:0 14px}
+.shapes .loop.lap b{display:block;font-size:14px;line-height:60px;letter-spacing:.1em;color:var(--dim)}
 </style>
 </head>
 <body>
@@ -586,6 +605,9 @@ button{font-family:inherit;color:inherit;background:none;border:none;text-align:
     <div id="hillEdge"><i></i></div>
     <div class="you" id="youHill"><i></i></div>
   </div>
+
+  <!-- Fork (ernie/stride), EV14: the route map in the hills' place, filled by stride-core.js §6i. -->
+  <div id="routeMap"></div>
 
   <div class="fig l">
     <div class="v cut" id="speed">0.0</div>
@@ -717,6 +739,7 @@ button{font-family:inherit;color:inherit;background:none;border:none;text-align:
 </div>
 
 <script src="stride-core.js"></script>
+<script src="stride-route.js"></script>
 <script src="stride-settings.js"></script>
 <script>
 const standalone = STRIDE.stub();
@@ -932,7 +955,7 @@ function groundCard(name, blurb, points, chosen, onPick, routeId) {
     '<span class="rim"></span>' +
     '<span class="nm">' + STRIDE.esc(name) + '</span>' +
     '<span class="bl">' + STRIDE.esc(blurb) + '</span>' +
-    (routeId ? STRIDE.loopMark(flow.looped(routeId)) : '');
+    (routeId ? STRIDE.loopMark(flow.looped(routeId), routeId) : '');
   tap(b, (e) => {
     // One handler for both halves of the card — the mark cannot be a button of
     // its own inside this one. See stride-core tappedLoop().

@@ -7,7 +7,8 @@
      EV13: training programs (stride-core.js §6f, §6g): the Programs bay, the
      list, one session and My progress steps with their keys, and the run strip
      in the centre bay.
-     EV14: the route library's colours (the screen itself is stride-core.js §6h). -->
+     EV14: the route library's colours (the screen itself is stride-core.js §6h).
+     EV14: the route map (#routeMap, stride-core.js §6i, drawn by stride-route.js) in the centre bay. -->
 
 <head>
 <meta charset="utf-8">
@@ -577,6 +578,23 @@ button{font-family:inherit;color:inherit;background:none;border:none;text-align:
 #libScreen .libcard .get.on{opacity:1;border-color:var(--accent);background:#123037}
 #libScreen .libcard .get.on .lab{color:var(--accent)}
 #libEmpty{color:var(--dim);opacity:1}
+
+/* ---- the route map (Fork (ernie/stride), EV14) ----------------------------
+   The centre bay between the dials, where the ground runs: a dark bay with a
+   hairline, the street map dimmed to sit in it, and the strip in cyan. */
+#routeMap{left:330px;top:88px;width:620px;height:340px;background:var(--bay);border:1px solid var(--line);border-radius:10px;
+  --rm-line:#f07b1d;--rm-ink:#6fd0e0;--rm-fill:rgba(125,139,145,.22);--rm-done:rgba(111,208,224,.28);--rm-font:12px ui-monospace,Menlo,Consolas,monospace}
+#rmHead{color:var(--ink);border-bottom:1px solid var(--hair)}
+#rmName{font-size:17px;letter-spacing:.06em;text-transform:uppercase}
+#rmFigs{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:13px;letter-spacing:.04em;color:var(--dim)}
+#rmMap{background:#1b2023}
+#rmMap .leaflet-tile-pane{filter:brightness(.62) saturate(.5) contrast(1.1)}
+#rmStrip{background:var(--chrome);border-top:1px solid var(--line)}
+#rmSays{color:var(--dim)}
+#rmAttr{background:rgba(16,19,21,.8);color:var(--dim)}
+body.rm-live #heroPath,body.rm-live #centreLabel{visibility:hidden}
+.shapes .loop.lap{width:auto;padding:0 14px}
+.shapes .loop.lap b{display:block;font-size:13px;line-height:58px;letter-spacing:.16em;color:var(--dim);font-weight:500}
 </style>
 </head>
 <body>
@@ -772,6 +790,9 @@ button{font-family:inherit;color:inherit;background:none;border:none;text-align:
     </div>
   </div>
 
+  <!-- Fork (ernie/stride), EV14: the route map over the centre bay, filled by stride-core.js §6i. -->
+  <div id="routeMap"></div>
+
   <div class="tele">
     <div class="cell"><div class="k">ELAPSED</div><div class="v mono" id="elapsed">0:00</div></div>
     <div class="cell"><div class="k">DISTANCE</div><div class="v mono"><span id="dist">0.00</span><span class="u" data-u="distU"> KM</span></div></div>
@@ -861,6 +882,7 @@ button{font-family:inherit;color:inherit;background:none;border:none;text-align:
 </div>
 
 <script src="stride-core.js"></script>
+<script src="stride-route.js"></script>
 <script src="stride-settings.js"></script>
 <script>
 const standalone = STRIDE.stub();
@@ -988,7 +1010,7 @@ function bay(title, sub, points, chosen, onPick, routeId) {
   b.innerHTML =
     '<span class="nm">' + STRIDE.esc(title) + '</span>' +
     '<span class="sub mono">' + STRIDE.esc(sub) + '</span>' +
-    (routeId ? STRIDE.loopMark(flow.looped(routeId)) : '') +
+    (routeId ? STRIDE.loopMark(flow.looped(routeId), routeId) : '') +
     '<svg viewBox="0 0 250 100" preserveAspectRatio="none"><polyline points="' + pts +
       '" fill="none" stroke="' + (chosen ? '#6fd0e0' : '#4a5257') + '" stroke-width="2"/></svg>';
   tap(b, (e) => {

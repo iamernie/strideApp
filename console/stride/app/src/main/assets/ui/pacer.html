@@ -7,7 +7,8 @@
      EV13: training programs (stride-core.js §6f, §6g): the Programs card, the
      list, one session and My progress steps with their keys, and the run strip
      as a slab in the hero band.
-     EV14: the route library's colours (the screen itself is stride-core.js §6h). -->
+     EV14: the route library's colours (the screen itself is stride-core.js §6h).
+     EV14: the route map (#routeMap, stride-core.js §6i, drawn by stride-route.js) in the hero band. -->
 
 <head>
 <meta charset="utf-8">
@@ -571,6 +572,26 @@ button{font-family:inherit;color:inherit;background:none;border:none;text-align:
 #libScreen .libcard .get.on{opacity:1;background:var(--accent);border-color:#dcff7a;box-shadow:inset 0 0 0 5px #b4df3e}
 #libScreen .libcard .get.on .lab{color:var(--on-accent)}
 #libEmpty{color:var(--dim);opacity:1}
+
+/* ---- the route map (Fork (ernie/stride), EV14) ----------------------------
+   The hero band between the two figures and the numbers, as a violet slab
+   like the others: the street map dimmed to sit in it, the strip in lime. */
+#routeMap{left:36px;top:292px;width:1208px;height:250px;background:var(--slab);border:1px solid #4a3f66;border-radius:22px;
+  box-shadow:inset 0 0 0 3px rgba(22,18,31,.9);
+  --rm-line:#f07b1d;--rm-ink:#c6f24e;--rm-fill:rgba(90,76,128,.45);--rm-done:rgba(198,242,78,.3);--rm-font:700 12px "Avenir Next","Trebuchet MS",sans-serif}
+#routeMap .rm-head{height:40px;padding:0 24px}
+#routeMap .rm-map,#routeMap .rm-says{top:40px}
+#rmHead{color:var(--ink);border-bottom:1px solid var(--line)}
+#rmName{font-size:18px;font-weight:800;letter-spacing:.02em}
+#rmFigs{font-size:13px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+#rmMap{background:#231d33}
+#rmMap .leaflet-tile-pane{filter:brightness(.6) saturate(.55) hue-rotate(-12deg)}
+#rmStrip{background:var(--panel);border-top:1px solid var(--line)}
+#rmSays{color:var(--dim)}
+#rmAttr{background:rgba(28,23,40,.85);color:var(--dim)}
+body.rm-live #heroLane{visibility:hidden}
+.shapes .loop.lap{width:auto;padding:0 16px}
+.shapes .loop.lap b{display:block;font-size:13px;line-height:64px;letter-spacing:.16em;color:var(--dim);font-weight:800}
 </style>
 </head>
 <body>
@@ -724,6 +745,9 @@ button{font-family:inherit;color:inherit;background:none;border:none;text-align:
     <button id="progResume"><span id="progChip"></span>RESUME PLAN</button>
   </div>
 
+  <!-- Fork (ernie/stride), EV14: the route map in the hero band, filled by stride-core.js §6i. -->
+  <div id="routeMap"></div>
+
   <div class="coach" id="coach">
     <div class="w">YOUR COACH</div>
     <div class="x">TAP TO CLOSE</div>
@@ -824,6 +848,7 @@ button{font-family:inherit;color:inherit;background:none;border:none;text-align:
 </div>
 
 <script src="stride-core.js"></script>
+<script src="stride-route.js"></script>
 <script src="stride-settings.js"></script>
 <script>
 const standalone = STRIDE.stub();
@@ -955,7 +980,7 @@ function lane(name, blurb, points, chosen, onPick, routeId) {
   b.innerHTML =
     '<span class="nm">' + STRIDE.esc(name) + '</span>' +
     '<span class="bl">' + STRIDE.esc(blurb) + '</span>' +
-    (routeId ? STRIDE.loopMark(flow.looped(routeId)) : '') +
+    (routeId ? STRIDE.loopMark(flow.looped(routeId), routeId) : '') +
     '<svg viewBox="0 0 420 60" preserveAspectRatio="none"><polyline points="' + pts +
       '" fill="none" stroke="' + (chosen ? '#c6f24e' : '#6d6088') +
       '" stroke-width="6" stroke-linecap="round"/></svg>';

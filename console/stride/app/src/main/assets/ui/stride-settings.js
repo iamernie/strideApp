@@ -1196,6 +1196,15 @@
       sc.appendChild(gl);
     }
 
+    /* EV14: what the middle of the screen shows on a route from a GPX file.
+       A route with no map shows its hills whichever is chosen. */
+    if (has('routeShape')) {
+      var gv = group('');
+      gv.appendChild(row('While walking a route', 'The map, or the hills. Routes without a map always show their hills.',
+        segment('route_view', [['map', 'MAP'], ['hills', 'HILLS']], (S || load()).route_view === 'hills' ? 'hills' : 'map')));
+      sc.appendChild(gv);
+    }
+
     var hiddenN = 0;
     try { hiddenN = has('hiddenRoutes') ? bridge().hiddenRoutes() : 0; } catch (e) {}
 
