@@ -1,5 +1,8 @@
 package dev.stride.hud
 
+import org.json.JSONArray
+import org.json.JSONObject
+
 /**
  * Fork (ernie/stride), EV9: runs one program session. Shaped like [CoolDown]:
  * pure, with the clock passed in, so every rule here is tested on the JVM
@@ -127,6 +130,16 @@ class ProgramEngine(
     private var lastAt = -1L
     private var noticed = -1
 
+    private var scaleSum = 0.0
+    private var scaleSecs = 0.0
+
+    /** EV10: the session is in the walker's history already, so it is never written twice. */
+    var recorded = false
+
+    /** EV10: the factor averaged over the program time walked, percent; 100 when never changed. */
+    @Synchronized fun scaleAvgPct(): Int =
+        if (scaleSecs > 0.0) Math.round(scaleSum / scaleSecs * 100).toInt() else scalePct
+
     val step: Program.Step? get() = steps.getOrNull(index)
     val next: Program.Step? get() = steps.getOrNull(index + 1)
     val scalePct: Int get() = Math.round(scale * 100).toInt()
@@ -147,6 +160,10 @@ class ProgramEngine(
      */
     @Synchronized fun tick(sec: Double, metres: Double): Tick {
         if (finished) return Tick.DONE
+        // EV10: the factor over program time, for the session record. A jump
+        // (the first tick, or a clock that went back) adds nothing.
+        val dt = sec - lastSec
+        if (dt > 0.0 && dt < 5.0) { scaleSum += scale * dt; scaleSecs += dt }
         lastSec = sec
         lastM = metres
         var moved = false
@@ -268,5 +285,219 @@ class ProgramEngine(
         asked = v
         pos = v
         return v
+    }
+}
+
+/**
+ * Fork (ernie/stride), EV10: where a walker is in a program (owner
+ * 2027-01-01: the program remembers where he left off).
+ *
+ * Per walker, per program, per level: the session that is next, and the
+ * sessions that were finished. A session counts as done only when the
+ * program's own last step ran out; stopping, cooling down or a pulled key
+ * leaves it to be walked again. A skip moves on without counting as done. A
+ * Guest has no id and nothing is kept for them.
+ *
+ * Stored as one JSON string in Settings (`program_progress`):
+ * `{walkerId: {programId: {levelId: {"week":2,"day":3,"done":[[1,1],[1,2]]}}}}`.
+ * Pure, so the rules are tested on the JVM (ProgramProgressTest). A stored
+ * value that cannot be read is treated as nothing stored.
+ */
+object ProgramProgress {
+
+    /** The session that is next, and the sessions done, as (week, day). */
+    data class Spot(val week: Int, val day: Int, val done: List<Pair<Int, Int>> = emptyList())
+
+    /** Every session of [p] in the order it is walked: (week 1, day 1), (week 1, day 2) ... */
+    fun order(p: Program): List<Pair<Int, Int>> =
+        p.weeks.flatMap { w -> (1..w.sessions.size).map { w.week to it } }
+
+    fun start(order: List<Pair<Int, Int>>): Spot =
+        order.firstOrNull()?.let { Spot(it.first, it.second) } ?: Spot(1, 1)
+
+    /** A stored spot made to fit the program as it is now: a position it no
+     *  longer has goes back to the start, and done marks it no longer has go. */
+    fun fit(s: Spot?, order: List<Pair<Int, Int>>): Spot {
+        if (s == null || order.isEmpty()) return start(order)
+        val done = s.done.filter { it in order }.distinct()
+        return if ((s.week to s.day) in order) Spot(s.week, s.day, done) else start(order).copy(done = done)
+    }
+
+    /** The last session was done and it is the one that is next: nothing left to walk. */
+    fun complete(s: Spot, order: List<Pair<Int, Int>>): Boolean {
+        val last = order.lastOrNull() ?: return false
+        return (s.week to s.day) == last && last in s.done
+    }
+
+    /**
+     * Session ([week], [day]) ran to its last step. It is marked done, and the
+     * position moves to the session after it. An earlier session walked again
+     * is marked but never moves the position back. After the last session the
+     * position stays on it.
+     */
+    fun finish(s: Spot, order: List<Pair<Int, Int>>, week: Int, day: Int): Spot {
+        val f = fit(s, order)
+        val run = order.indexOf(week to day)
+        if (run < 0) return f
+        val now = order.indexOf(f.week to f.day).coerceAtLeast(0)
+        val next = order[maxOf(now, minOf(run + 1, order.size - 1))]
+        val done = if ((week to day) in f.done) f.done else f.done + (week to day)
+        return Spot(next.first, next.second, done)
+    }
+
+    /** SKIP THIS DAY: the next session, nothing marked. Never past the last one. */
+    fun skip(s: Spot, order: List<Pair<Int, Int>>): Spot {
+        val f = fit(s, order)
+        if (order.isEmpty()) return f
+        val now = order.indexOf(f.week to f.day).coerceAtLeast(0)
+        val next = order[minOf(now + 1, order.size - 1)]
+        return f.copy(week = next.first, day = next.second)
+    }
+
+    /** EV10: DO THIS ONE AGAIN: that session is next. Done marks stay. A session the program does not have changes nothing. */
+    fun restart(s: Spot, order: List<Pair<Int, Int>>, week: Int, day: Int): Spot {
+        val f = fit(s, order)
+        return if ((week to day) in order) f.copy(week = week, day = day) else f
+    }
+
+    /** EV10: [all] without this walker's place in this program and level. */
+    fun clear(all: String?, walker: String, program: String, level: String): String =
+        ProgramHistory.drop(all, walker, program, level)
+
+    /** The stored spot, or null: no walker id, nothing stored, or unreadable. */
+    fun read(all: String?, walker: String, program: String, level: String): Spot? {
+        if (walker.isBlank()) return null
+        return try {
+            val o = JSONObject(all ?: return null).optJSONObject(walker)
+                ?.optJSONObject(program)?.optJSONObject(level) ?: return null
+            val done = ArrayList<Pair<Int, Int>>()
+            val a = o.optJSONArray("done")
+            if (a != null) for (i in 0 until a.length()) {
+                val p = a.optJSONArray(i) ?: continue
+                if (p.length() == 2) done.add(p.getInt(0) to p.getInt(1))
+            }
+            val week = o.optInt("week", 0)
+            val day = o.optInt("day", 0)
+            if (week < 1 || day < 1) null else Spot(week, day, done)
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /** [all] with this walker's spot in it. A blank walker changes nothing. An
+     *  unreadable [all] is started again rather than written into. */
+    fun write(all: String?, walker: String, program: String, level: String, s: Spot): String {
+        val root = try { JSONObject(all ?: "{}") } catch (e: Exception) { JSONObject() }
+        if (walker.isBlank()) return root.toString()
+        fun child(o: JSONObject, k: String): JSONObject =
+            o.optJSONObject(k) ?: JSONObject().also { o.put(k, it) }
+        val done = JSONArray()
+        s.done.forEach { done.put(JSONArray().put(it.first).put(it.second)) }
+        child(child(root, walker), program).put(level,
+            JSONObject().put("week", s.week).put("day", s.day).put("done", done))
+        return root.toString()
+    }
+
+    /** The bridge's answer: {week, day, done, complete}. */
+    fun json(s: Spot, order: List<Pair<Int, Int>>): String {
+        val done = JSONArray()
+        s.done.forEach { done.put(JSONArray().put(it.first).put(it.second)) }
+        return JSONObject().put("week", s.week).put("day", s.day).put("done", done)
+            .put("complete", complete(s, order)).toString()
+    }
+}
+
+/**
+ * Fork (ernie/stride), EV10: each walker's program sessions, for the summary
+ * screen (owner 2027-01-01: "see the program status and each runs stats").
+ *
+ * Per walker, per program, per level, newest first and at most [CAP]. A
+ * session that ran to the program's own last step is `completed`; one ended
+ * any other way is kept only after [MIN_EARLY_SEC], because a session stopped
+ * in the first minutes is a false start, not a run worth listing. A Guest has
+ * no id and nothing is kept.
+ *
+ * Stored in Settings (`program_history`), the same shape of nesting as
+ * ProgramProgress:
+ * `{walkerId: {programId: {levelId: [{week, day, started_epoch_ms, sec, m,
+ *   avg_kph, max_grade, kcal, completed, ended_early, scale_avg}, ...]}}}`.
+ * Pure (ProgramHistoryTest). A stored value that cannot be read is nothing stored.
+ */
+object ProgramHistory {
+    const val CAP = 60
+    const val MIN_EARLY_SEC = 300.0
+
+    data class Run(
+        val week: Int,
+        val day: Int,
+        /** Wall clock at the start, or 0 when the console could not know it (no network yet). */
+        val startedMs: Long,
+        val sec: Double,
+        val metres: Double,
+        val avgKph: Double,
+        val maxGrade: Double,
+        val kcal: Double,
+        val completed: Boolean,
+        /** Percent, 100 when the speed was never changed by hand. */
+        val scaleAvg: Int,
+    ) {
+        val endedEarly: Boolean get() = !completed
+
+        fun json(): JSONObject = JSONObject()
+            .put("week", week).put("day", day).put("started_epoch_ms", startedMs)
+            .put("sec", Math.round(sec)).put("m", Math.round(metres))
+            .put("avg_kph", Math.round(avgKph * 10) / 10.0).put("max_grade", Math.round(maxGrade * 10) / 10.0)
+            .put("kcal", Math.round(kcal)).put("completed", completed).put("ended_early", endedEarly)
+            .put("scale_avg", scaleAvg)
+    }
+
+    /** Whether a session is kept: run to the end, or at least five minutes of it. */
+    fun keeps(completed: Boolean, sec: Double): Boolean = completed || sec >= MIN_EARLY_SEC
+
+    private fun root(all: String?): JSONObject =
+        try { JSONObject(all ?: "{}") } catch (e: Exception) { JSONObject() }
+
+    private fun run(o: JSONObject): Run? {
+        val week = o.optInt("week", 0)
+        val day = o.optInt("day", 0)
+        if (week < 1 || day < 1) return null
+        fun num(k: String) = o.optDouble(k, 0.0).takeIf { !it.isNaN() } ?: 0.0
+        return Run(week, day, o.optLong("started_epoch_ms", 0L), num("sec"), num("m"), num("avg_kph"),
+            num("max_grade"), num("kcal"), o.optBoolean("completed", false), o.optInt("scale_avg", 100))
+    }
+
+    /** This walker's runs in one program and level, newest first. Empty for a Guest or unreadable data. */
+    fun read(all: String?, walker: String, program: String, level: String): List<Run> {
+        if (walker.isBlank()) return emptyList()
+        val a = root(all).optJSONObject(walker)?.optJSONObject(program)?.optJSONArray(level) ?: return emptyList()
+        return (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { run(it) } }
+    }
+
+    /** [all] with [r] first in the list, the oldest past [CAP] dropped. A Guest changes nothing. */
+    fun add(all: String?, walker: String, program: String, level: String, r: Run): String {
+        val root = root(all)
+        if (walker.isBlank()) return root.toString()
+        val list = listOf(r) + read(root.toString(), walker, program, level)
+        val a = JSONArray()
+        list.take(CAP).forEach { a.put(it.json()) }
+        fun child(o: JSONObject, k: String): JSONObject =
+            o.optJSONObject(k) ?: JSONObject().also { o.put(k, it) }
+        child(child(root, walker), program).put(level, a)
+        return root.toString()
+    }
+
+    /**
+     * [all] without this walker's entry for one program and level. The same
+     * nesting serves progress and history, so RESTART PROGRAM uses this on both.
+     */
+    fun drop(all: String?, walker: String, program: String, level: String): String {
+        val root = root(all)
+        if (walker.isBlank()) return root.toString()
+        val w = root.optJSONObject(walker) ?: return root.toString()
+        val p = w.optJSONObject(program) ?: return root.toString()
+        p.remove(level)
+        if (p.length() == 0) w.remove(program)
+        if (w.length() == 0) root.remove(walker)
+        return root.toString()
     }
 }

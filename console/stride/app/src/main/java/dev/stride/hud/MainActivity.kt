@@ -42,7 +42,11 @@ import kotlin.concurrent.thread
  * SpeakerKeepAlive), and (EV9) training programs that set the belt speed and
  * incline: the built-ins loaded from assets, the bridge calls, programStep() in
  * the write chain, programTick() beside planTick, and the program cap in
- * speed() and setSpeed() (see Program, ProgramEngine). Each change is marked
+ * speed() and setSpeed() (see Program, ProgramEngine), and (EV10) progress per
+ * walker, recorded when a program's last step ends, with the programProgress,
+ * skipProgramDay and setMaxKph bridge calls (see ProgramProgress), and each
+ * program session kept in finishWorkout() and stopProgram(), with the
+ * programSummary, resetProgram and restartSession calls (see ProgramHistory). Each change is marked
  * "Fork (ernie/stride)".
  */
 class MainActivity : Activity() {
@@ -1252,6 +1256,70 @@ class MainActivity : Activity() {
             return true
         }
 
+        /**
+         * EV10: where the current walker is in this program and level:
+         * {week, day, done: [[w, d], ...], complete}. "{}" for a Guest, or when
+         * nothing is kept yet, and the page starts at week 1 day 1.
+         */
+        @JavascriptInterface fun programProgress(id: String, level: String): String {
+            if (!cfg.programsOn()) return "{}"
+            val p = programs.firstOrNull { it.id == id } ?: return "{}"
+            val s = cfg.programProgress(progressWalker(), id, level) ?: return "{}"
+            val order = ProgramProgress.order(p)
+            return ProgramProgress.json(ProgramProgress.fit(s, order), order)
+        }
+
+        /** EV10: SKIP THIS DAY. Moves on without marking done, never past the last session. Answers as programProgress. */
+        @JavascriptInterface fun skipProgramDay(id: String, level: String): String {
+            if (!cfg.programsOn()) return "{}"
+            val p = programs.firstOrNull { it.id == id } ?: return "{}"
+            if (p.level(level) == null) return "{}"
+            val order = ProgramProgress.order(p)
+            val s = cfg.updateProgramProgress(progressWalker(), id, level) {
+                ProgramProgress.skip(it ?: ProgramProgress.start(order), order)
+            } ?: return "{}"
+            Log.i(TAG, "program: ${p.name} skipped to week ${s.week} day ${s.day}")
+            return ProgramProgress.json(s, order)
+        }
+
+        /**
+         * EV10: every built-in program and level for the current walker:
+         * {id, level, name, levelName, week, day, done, complete, started,
+         * sessions (done count), runs (kept count), weeks: [[week, days]...],
+         * last: the newest six runs}. "[]" for a Guest.
+         */
+        @JavascriptInterface fun programSummary(): String = programSummaryJson()
+
+        /** EV10: RESTART PROGRAM. The walker's place and sessions in this program and level are cleared. */
+        @JavascriptInterface fun resetProgram(id: String, level: String) {
+            val who = progressWalker()
+            if (who.isEmpty() || programs.none { it.id == id }) return
+            cfg.resetProgram(who, id, level)
+            Log.i(TAG, "program: $id $level reset for $walker")
+        }
+
+        /** EV10: DO THIS ONE AGAIN. That session is next; done marks stay. Answers as programProgress. */
+        @JavascriptInterface fun restartSession(id: String, level: String, week: Int, day: Int): String {
+            val p = programs.firstOrNull { it.id == id } ?: return "{}"
+            if (p.level(level) == null) return "{}"
+            val order = ProgramProgress.order(p)
+            val s = cfg.updateProgramProgress(progressWalker(), id, level) {
+                ProgramProgress.restart(it ?: ProgramProgress.start(order), order, week, day)
+            } ?: return "{}"
+            Log.i(TAG, "program: ${p.name} set back to week ${s.week} day ${s.day}")
+            return ProgramProgress.json(s, order)
+        }
+
+        /** EV10: the current walker's top speed in a program, km/h; 0 clears it. Guest: nothing. Answers the settings. */
+        @JavascriptInterface fun setMaxKph(kph: Double): String {
+            if (cfg.person(walker) != null) {
+                val clean = if (kph <= 0.0 || kph.isNaN()) 0.0 else kph.coerceIn(minKph, maxKph)
+                cfg.setMaxKph(walker, clean)
+                Log.i(TAG, "settings: max speed for $walker -> ${if (clean > 0) "%.1f km/h".format(clean) else "not set"}")
+            }
+            return cfg.json().toString()
+        }
+
         /** RESUME PLAN: drop the scale factor and climb back to the program speed. */
         @JavascriptInterface fun resumePlan() {
             val e = prog ?: return
@@ -1264,6 +1332,7 @@ class MainActivity : Activity() {
         /** Leave the program and keep walking as a casual walk, at the speed and incline it has now. */
         @JavascriptInterface fun stopProgram() {
             val e = prog ?: return
+            programRecord(e)   // EV10: leaving the program is an early end
             prog = null
             inclineAuto = false
             Log.i(TAG, "program: ${e.programName} left at step ${e.index + 1}/${e.steps.size}")
@@ -2693,6 +2762,7 @@ class MainActivity : Activity() {
             accumulatedMs += SystemClock.elapsedRealtime() - activeSince
         }
         session = Session.SUMMARY
+        prog?.let { programRecord(it) }   // Fork (ernie/stride), EV10: every ending passes here
         // Fork (ernie/stride): only if the belt is already at rest; a wind-down
         // still in flight stops it where the wind-down ends.
         stopKeepAliveIfIdle()
@@ -4358,6 +4428,11 @@ class MainActivity : Activity() {
             ProgramEngine.Tick.DONE -> {
                 if (!stopping) {
                     Log.i(TAG, "program: ${e.programName} complete, winding the belt down")
+                    // EV10: the one place a session counts as done. Only the
+                    // program's own last step running out gets here. A stop, a
+                    // cool-down or a pulled key never does: the program only
+                    // ticks while the session is ACTIVE.
+                    programDone(e)
                     requestFinish()
                 }
                 return
@@ -4389,6 +4464,70 @@ class MainActivity : Activity() {
         val e = prog ?: return
         targetKph = ProgramEngine.clampPress(targetKph, was, e.cap)
         if (session == Session.ACTIVE) e.manual(targetKph)
+    }
+
+    /** EV10: the walker's id for progress, or "" for a Guest (or anybody Settings does not know). */
+    private fun progressWalker(): String = cfg.person(walker)?.id ?: ""
+
+    /** EV10: mark the finished session done and move on to the next. Guest keeps nothing. */
+    private fun programDone(e: ProgramEngine) {
+        val id = progressWalker()
+        val p = programs.firstOrNull { it.id == e.programId }
+        if (id.isEmpty() || p == null) return
+        val order = ProgramProgress.order(p)
+        val s = cfg.updateProgramProgress(id, p.id, e.levelId) {
+            ProgramProgress.finish(it ?: ProgramProgress.start(order), order, e.week, e.day)
+        } ?: return
+        Log.i(TAG, "program: week ${e.week} day ${e.day} done; next week ${s.week} day ${s.day}" +
+                if (ProgramProgress.complete(s, order)) " (program complete)" else "")
+    }
+
+    /**
+     * EV10: keep this session in the walker's program history. Completed only
+     * when the program's own last step ran out (the engine's `finished`);
+     * anything else is an early end, kept after five minutes. Once per session,
+     * and never for a Guest.
+     */
+    private fun programRecord(e: ProgramEngine) {
+        if (e.recorded) return
+        val id = progressWalker()
+        val secs = elapsedSec()
+        if (id.isEmpty() || !ProgramHistory.keeps(e.finished, secs)) return
+        e.recorded = true
+        cfg.addProgramRun(id, e.programId, e.levelId, ProgramHistory.Run(
+            week = e.week, day = e.day, startedMs = sessionStartWall(),
+            sec = secs, metres = sessionDistance, avgKph = avgPace(), maxGrade = maxIncline,
+            kcal = sessionCalories, completed = e.finished, scaleAvg = e.scaleAvgPct()))
+        Log.i(TAG, "program: week ${e.week} day ${e.day} kept in history" +
+                if (e.finished) "" else " (ended early)")
+    }
+
+    /** EV10: the summary screen's answer, for every built-in program and level. */
+    private fun programSummaryJson(): String {
+        val id = progressWalker()
+        val out = JSONArray()
+        if (id.isEmpty() || !cfg.programsOn()) return out.toString()
+        for (p in programs) {
+            val order = ProgramProgress.order(p)
+            for (lv in p.levels) {
+                val stored = cfg.programProgress(id, p.id, lv.id)
+                val runs = cfg.programHistory(id, p.id, lv.id)
+                val s = ProgramProgress.fit(stored, order)
+                val done = JSONArray()
+                s.done.forEach { done.put(JSONArray().put(it.first).put(it.second)) }
+                val last = JSONArray()
+                runs.take(6).forEach { last.put(it.json()) }
+                out.put(JSONObject()
+                    .put("id", p.id).put("level", lv.id).put("name", p.name).put("levelName", lv.name)
+                    .put("week", s.week).put("day", s.day).put("done", done)
+                    .put("complete", ProgramProgress.complete(s, order))
+                    .put("started", stored != null || runs.isNotEmpty())
+                    .put("sessions", s.done.size).put("runs", runs.size)
+                    .put("weeks", JSONArray().apply { p.weeks.forEach { put(JSONArray().put(it.week).put(it.sessions.size)) } })
+                    .put("last", last))
+            }
+        }
+        return out.toString()
     }
 
     /** One step of the program's speed, or null. After the resume ramp, before the cool-down. */

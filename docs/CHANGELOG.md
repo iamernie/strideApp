@@ -2,6 +2,22 @@
 
 The fork's own record. Every build that reaches the treadmill gets an entry here, in the same commit that bumps `strideEvVersion` in `console/stride/gradle.properties`. Upstream's own releases stay in `RELEASE_NOTES.md`; this file lists only what the fork adds or changes on top of them. Scheme: the upstream version, then `-EV<n>`; `n` goes up by one per console build.
 
+## 1.0.3-EV10 (2027-01-01)
+
+Base: upstream 1.0.3 (keranm/strideApp) plus the FitPro 2 cold-start fix. On top of EV9; the program screens are still on the Clay interface only.
+
+### Added
+- Program progress, remembered per walker, program and level (`program_progress` in Settings). A session counts as done only when the program's own last step ends. A session stopped, cooled down early or interrupted by the safety key stays the same one, to be walked again. A Guest keeps nothing.
+- The next session opens by itself: a program's start screen opens at the week and day that are next, and after the last one it says "Program complete". The program list shows "Week 2, Day 3" on a program with progress.
+- Done marks: the WEEK and DAY steppers say "done" for a finished day, and for a week whose days are all finished.
+- SKIP THIS DAY on the start screen, pressed twice (SKIP, then SURE?). It moves on to the next session without marking the day done, and never goes past the last session.
+- A setter for the walker's max speed in a program (`setMaxKph`). There is no screen for it yet.
+- Progress is kept through Settings → reset, like the people list.
+- Session history per walker, program and level (`program_history` in Settings): date, time, distance, average speed, highest incline, calories, whether it finished, and the average scale. Newest first, the last 60 kept. A session that ends early is kept only when it lasted 5 minutes or more. A Guest keeps nothing.
+- My progress, from a MY PROGRESS key on the program list (named walkers only): one card per program and level started, with where the walker is ("Week 2, Day 3" or "Program complete"), sessions done, a bar of done days per week, and the last six sessions in the walker's unit. Two cards a page, MORE for the rest.
+- RESTART PROGRAM on each card, pressed twice (RESTART PROGRAM, then SURE?). It clears that level's place, done marks and history.
+- DO THIS ONE AGAIN on each session row: that session becomes the next one (done marks stay) and its start screen opens.
+
 ## 1.0.3-EV9 (2027-01-01)
 
 Base: upstream 1.0.3 (keranm/strideApp) plus the FitPro 2 cold-start fix. The program screens are on the Clay interface only; the other six come later.

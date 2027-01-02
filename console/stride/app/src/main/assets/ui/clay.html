@@ -6,7 +6,9 @@
      EV6: the route sign shows icons (slope + grade, flag + progress).
      EV7: the SPEED and INCLINE readouts open the quick pick (stride-core.js §6e).
      EV9: training programs (stride-core.js §6f): the Programs tile, the program list
-     and start screen with the warning, the run strip in #seg, and RESUME PLAN. -->
+     and start screen with the warning, the run strip in #seg, and RESUME PLAN.
+     EV10: each walker's place in a program, SKIP THIS DAY, and My progress
+     (RESTART PROGRAM, DO THIS ONE AGAIN, the last sessions' numbers). -->
 
 <head>
 <meta charset="utf-8">
@@ -188,10 +190,36 @@ button{font-family:inherit;font-weight:700;color:inherit;background:none;border:
 .progs .slab:nth-child(3n){margin-right:0}
 .progs .nm{position:absolute;left:32px;right:28px;top:28px;font-size:27px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .progs .bl{position:absolute;left:32px;right:28px;top:68px;font-size:17px;font-weight:500;line-height:1.3}
-.progs .lv{position:absolute;left:32px;right:28px;top:136px;font-size:16px;line-height:30px;white-space:nowrap;overflow:hidden}
+.progs .lv{position:absolute;left:32px;right:28px;top:122px;font-size:16px;line-height:30px;white-space:nowrap;overflow:hidden}
 .progs .lv span{display:inline-block;height:30px;padding:0 12px;margin-right:6px;border-radius:15px;background:rgba(29,47,58,.12)}
 .progs .pick .lv span{background:rgba(255,255,255,.16)}
-.progs .mx{position:absolute;left:32px;right:28px;bottom:30px;font-size:19px;color:var(--ocean)}
+.progs .mx{position:absolute;left:32px;right:28px;bottom:22px;font-size:19px;color:var(--ocean)}
+/* EV10: where this walker left off, on its own line above the top speed. */
+.progs .wk{position:absolute;left:32px;right:28px;top:162px;font-size:18px;color:var(--coral);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.progs .pick .mx,.progs .pick .wk{color:var(--light)}
+.psPick .wd .dn{color:var(--coral);margin-left:6px}
+/* EV10: My progress. Two cards side by side; a page rather than a scroll,
+   because every key here acts on touchstart and a list under it could not be
+   dragged. */
+.psums{position:absolute;left:24px;top:100px;width:1232px;height:560px;display:flex}
+.pcard{position:relative;flex:0 0 612px;height:560px;margin-right:8px;padding:18px 24px;border-radius:30px;background:var(--card);
+  box-shadow:0 10px 20px rgba(29,47,58,.2),inset 0 3px 0 #fffdf7,inset 0 -4px 0 #e2dac8;overflow:hidden}
+.pcard:last-child{margin-right:0}
+.pcard .pn{padding-right:230px;font-size:25px;line-height:32px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pcard .pst{padding-right:230px;margin-top:2px;font-size:18px;font-weight:500;color:var(--coral);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pcard .reset{position:absolute;right:20px;top:18px;width:210px;height:58px;font-size:17px;letter-spacing:.04em}
+.pcard .bar{margin-top:12px;height:28px;white-space:nowrap;overflow:hidden}
+.pcard .bar .wk{display:inline-block;margin-right:10px;vertical-align:top}
+.pcard .bar i{display:inline-block;width:12px;height:22px;margin-right:2px;border-radius:4px;background:#e2dac8}
+.pcard .bar i.on{background:var(--coral)}
+.pcard .bar i.nx{background:var(--ocean)}
+.pcard .run{display:flex;align-items:center;height:62px;border-top:2px solid var(--line)}
+.pcard .run .rt{flex:1;min-width:0}
+.pcard .run .h{font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pcard .run .s{font-size:16px;font-weight:500;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pcard .run .again{flex:none;width:150px;height:52px;margin-left:10px;font-size:14px;line-height:17px;letter-spacing:.03em}
+.pcard .none{margin-top:18px;font-size:18px;font-weight:500;color:var(--dim)}
+.psempty{position:absolute;left:140px;top:300px;width:1000px;text-align:center;font-size:24px;font-weight:500;line-height:1.4;color:var(--dim)}
 .psPick{position:absolute;left:24px;top:132px;width:1232px;display:flex;justify-content:center}
 .psPick .slab{height:64px;padding:0 20px;margin-right:6px;font-size:21px;line-height:64px;white-space:nowrap}
 .psPick .slab.sq{width:64px;padding:0;font-size:30px}
@@ -392,6 +420,13 @@ button{font-family:inherit;font-weight:700;color:inherit;background:none;border:
     <div class="ptable" id="psTable"></div>
   </div>
 
+  <!-- Fork (ernie/stride), EV10: my progress, two programs to a page. -->
+  <div class="step gone" id="stProgSum">
+    <div class="greet" id="sumAsk" style="top:30px;font-size:46px">My progress</div>
+    <div class="psums" id="psums"></div>
+    <div class="psempty gone" id="psEmpty">Nothing here yet. Finish a program session, or walk five minutes of one, and it shows here.</div>
+  </div>
+
   <div class="step gone" id="stPlan">
     <div class="greet" id="planAsk" style="top:34px;font-size:46px">How long?</div>
     <div class="mins" id="mins"></div>
@@ -400,6 +435,11 @@ button{font-family:inherit;font-weight:700;color:inherit;background:none;border:
   </div>
 
   <button class="key dockkey gone" id="btnBack" style="left:24px;width:220px">BACK</button>
+  <!-- Fork (ernie/stride), EV10: a program's start screen only; two presses, like REMOVE on routes. -->
+  <button class="key dockkey gone" id="btnSkipDay" style="left:264px;width:300px">SKIP THIS DAY</button>
+  <!-- Fork (ernie/stride), EV10: the program list's way in to My progress, in BEGIN's place (the list has no BEGIN), and the summary's pages. -->
+  <button class="key dockkey gone" id="btnMyProgress" style="right:24px;width:340px">MY PROGRESS</button>
+  <button class="key dockkey gone" id="btnSumMore" style="left:264px;width:300px">MORE</button>
   <button class="key go dockkey gone" id="btnBegin" style="right:24px;width:340px;font-size:32px">BEGIN</button>
 </div>
 
@@ -790,7 +830,7 @@ redo.push(() => { if (planHill) { landscape(); miniature($('sumLand'), planGroun
 
 /* ---- setup --------------------------------------------------------------- */
 const STEPS = {profile:'stProfile', control:'stControl', plan:'stPlan',
-  programs:'stPrograms', progstart:'stProgStart'};   // Fork (ernie/stride), EV9
+  programs:'stPrograms', progstart:'stProgStart', progsum:'stProgSum'};   // Fork (ernie/stride), EV9, EV10
 const flow = STRIDE.flow((step, f) => {
   Object.keys(STEPS).forEach(k => $(STEPS[k]).classList.toggle('gone', k !== step));
   $('btnBack').classList.toggle('gone', step === 'profile');
@@ -799,7 +839,12 @@ const flow = STRIDE.flow((step, f) => {
   // program's start screen, where it waits for the warning.
   $('btnBegin').classList.toggle('gone', step !== 'plan' && step !== 'progstart');
   $('btnBegin').classList.remove('mute');
+  $('btnSkipDay').classList.add('gone');   // EV10: renderProgStart() shows it when it applies
+  /* EV10: My progress is for a walker with a name; a Guest keeps nothing to show. */
+  $('btnMyProgress').classList.toggle('gone', step !== 'programs' || !STRIDE.progWalkerId(f.profile));
+  $('btnSumMore').classList.add('gone');   // renderSummary() shows it past two cards
   if (step === 'programs') renderPrograms();
+  if (step === 'progsum') renderSummary();
   if (step === 'progstart') { progAcked = false; progWhy = ''; renderProgStart(); }
   STRIDE.routeBar(step === 'plan' && flow.pickingRoute(), renderPlan, flow.clearRoute);
   // The routes card only exists when there are routes, and they can arrive
@@ -914,20 +959,22 @@ function renderPrograms() {
     b.innerHTML = '<span class="nm">' + STRIDE.esc(p.name) + '</span>' +
       '<span class="bl">' + STRIDE.esc(STRIDE.progBlurb(p)) + '</span>' +
       '<span class="lv">' + (p.levels || []).map(l => '<span>' + STRIDE.esc(l.name) + '</span>').join('') + '</span>' +
-      '<span class="mx">' + STRIDE.esc(STRIDE.progMaxText(p.maxKph)) + '</span>';
+      '<span class="mx">' + STRIDE.esc(STRIDE.progMaxText(p.maxKph)) + '</span>' +
+      '<span class="wk">' + STRIDE.esc(STRIDE.progCardLine(p)) + '</span>';   // EV10
     tap(b, () => flow.setProgram(p));
     $('progs').appendChild(b);
   });
 }
 
-/* A stepper pair, "− WEEK 2 OF 9 +", inside the pick row. */
-function progStepper(label, value, max, set) {
+/* A stepper pair, "− WEEK 2 OF 9 +", inside the pick row. EV10: `done`
+   adds "done" after it when that week or day has been walked to the end. */
+function progStepper(label, value, max, set, done) {
   const frag = document.createDocumentFragment();
   const minus = document.createElement('button'), plus = document.createElement('button'), mid = document.createElement('span');
   minus.className = plus.className = 'slab sq';
   minus.innerHTML = '&minus;'; plus.textContent = '+';
   mid.className = 'wd';
-  mid.textContent = label + ' ' + value + ' of ' + max;
+  mid.innerHTML = label + ' ' + value + ' of ' + max + (done ? '<span class="dn">done</span>' : '');
   tap(minus, () => { if (value > 1) set(value - 1); });
   tap(plus,  () => { if (value < max) set(value + 1); });
   [minus, mid, plus].forEach(e => frag.appendChild(e));
@@ -941,8 +988,10 @@ function renderProgStart() {
   sel.week = week.week;
   sel.day = Math.min(sel.day, week.days.length);
   const steps = STRIDE.progSession(sel);
+  /* EV10: this walker's place in this level, or null (a Guest, or new to it). */
+  const pr = STRIDE.progProgress(sel.id, sel.level), next = STRIDE.progNextText(pr);
   $('psName').textContent = p.name;
-  $('psSum').textContent = STRIDE.progSummary(steps);
+  $('psSum').textContent = (next ? next + ' · ' : '') + STRIDE.progSummary(steps);
 
   /* Level, week, day. Changing any of them is a different session, so the warning is asked again. */
   const pick = $('psPick');
@@ -952,18 +1001,34 @@ function renderProgStart() {
     const b = document.createElement('button');
     b.className = 'slab' + (l.id === sel.level ? ' pick' : '');
     b.textContent = l.name;
-    tap(b, () => { sel.level = l.id; again(); });
+    tap(b, () => {
+      /* Each level keeps its own place (EV10). */
+      const at = STRIDE.progProgress(sel.id, l.id);
+      sel.level = l.id; sel.week = at ? at.week : weeksOf(p)[0]; sel.day = at ? at.day : 1;
+      again();
+    });
     pick.appendChild(b);
   });
   const gap = () => { const g = document.createElement('span'); g.className = 'gap'; pick.appendChild(g); };
-  const weeks = p.weeks.map(w => w.week);
+  const weeks = weeksOf(p);
   if (weeks.length > 1) {
     gap();
     pick.appendChild(progStepper('WEEK', weeks.indexOf(sel.week) + 1, weeks.length,
-      n => { sel.week = weeks[n - 1]; sel.day = 1; again(); }));
+      n => { sel.week = weeks[n - 1]; sel.day = 1; again(); },
+      STRIDE.progWeekDone(pr, sel.week, week.days.length)));
   }
   gap();
-  pick.appendChild(progStepper('DAY', sel.day, week.days.length, n => { sel.day = n; again(); }));
+  pick.appendChild(progStepper('DAY', sel.day, week.days.length, n => { sel.day = n; again(); },
+    STRIDE.progIsDone(pr, sel.week, sel.day)));
+
+  /* EV10: SKIP THIS DAY, for a named walker looking at the session that is
+     next, when there is one after it. A Guest keeps no place, so has nothing to skip. */
+  skipDisarm();
+  const at = pr || {week: weeks[0], day: 1};
+  const lastWeek = p.weeks[p.weeks.length - 1];
+  const isLast = at.week === lastWeek.week && at.day >= lastWeek.days.length;
+  $('btnSkipDay').classList.toggle('gone', !STRIDE.progWalkerId(flow.profile) ||
+    sel.week !== at.week || sel.day !== at.day || isLast);
 
   /* The steps, as many as fit, every number in the walker's unit. */
   const rows = STRIDE.progRows(steps), FIT = 18, shown = rows.length > FIT ? rows.slice(0, FIT - 1) : rows;
@@ -1002,10 +1067,103 @@ function renderProgBanner() {
   $('btnBegin').classList.toggle('mute', !acked || progKeyOut);
 }
 
+function weeksOf(p) { return (p.weeks || []).map(w => w.week); }
+
+/* EV10: SKIP THIS DAY asks twice, the way REMOVE does on routes. The first
+   press turns it into SURE? for four seconds; the second skips. */
+let skipArmed = false, skipTimer = null;
+function skipDisarm() {
+  skipArmed = false;
+  clearTimeout(skipTimer);
+  $('btnSkipDay').textContent = 'SKIP THIS DAY';
+  $('btnSkipDay').classList.remove('red');
+}
+tap($('btnSkipDay'), () => {
+  if (!skipArmed) {
+    skipArmed = true;
+    $('btnSkipDay').textContent = 'SURE?';
+    $('btnSkipDay').classList.add('red');
+    skipTimer = setTimeout(skipDisarm, 4000);
+    return;
+  }
+  skipDisarm();
+  const sel = flow.program, pr = sel && STRIDE.progSkip(sel.id, sel.level);
+  if (pr) { sel.week = pr.week; sel.day = pr.day; }
+  progAcked = false; progWhy = '';
+  renderProgStart();
+});
+
 function beginProgram() {
   progWhy = STRIDE.progBegin(flow.program, progAcked || !progBannerShown, progKeyOut);
   renderProgBanner();
 }
+
+/* ---- my progress (Fork (ernie/stride), EV10) ------------------------------
+   Every program and level this walker has started: where they are, the done
+   days, and the last six sessions kept. Two cards a page, MORE for the rest,
+   because a key that acts on touchstart leaves nothing to scroll with.
+   RESTART PROGRAM asks twice, like SKIP THIS DAY; DO THIS ONE AGAIN makes
+   that session next and opens it. */
+let sumPage = 0, sumArmed = '', sumTimer = null;
+
+function sumDisarm() {
+  sumArmed = '';
+  clearTimeout(sumTimer);
+}
+
+function renderSummary() {
+  const list = STRIDE.progSummaryList(), pages = Math.max(1, Math.ceil(list.length / 2));
+  if (sumPage >= pages) sumPage = 0;
+  $('psEmpty').classList.toggle('gone', list.length > 0);
+  $('btnSumMore').classList.toggle('gone', list.length <= 2);
+  $('btnSumMore').textContent = 'MORE ' + (sumPage + 1) + '/' + pages;
+  const box = $('psums');
+  box.innerHTML = '';
+  list.slice(sumPage * 2, sumPage * 2 + 2).forEach(e => {
+    const key = e.id + '|' + e.level, c = document.createElement('div');
+    c.className = 'pcard';
+    const where = e.complete ? 'Program complete' : 'Week ' + e.week + ', Day ' + e.day;
+    c.innerHTML = '<div class="pn">' + STRIDE.esc(e.name) + ' · ' + STRIDE.esc(e.levelName) + '</div>' +
+      '<div class="pst">' + where + ' · ' + e.sessions + (e.sessions === 1 ? ' session' : ' sessions') + ' done</div>' +
+      '<div class="bar">' + STRIDE.progWeekBar(e).map(w => '<span class="wk">' +
+        w.days.map(d => '<i class="' + (d.done ? 'on' : d.next ? 'nx' : '') + '"></i>').join('') + '</span>').join('') + '</div>' +
+      ((e.last || []).length ? '' : '<div class="none">No sessions kept yet.</div>');
+    const reset = document.createElement('button');
+    const armed = sumArmed === key;
+    reset.className = 'slab reset' + (armed ? ' red' : '');
+    reset.textContent = armed ? 'SURE?' : 'RESTART PROGRAM';
+    tap(reset, () => {
+      if (sumArmed !== key) {
+        sumArmed = key;
+        clearTimeout(sumTimer);
+        sumTimer = setTimeout(() => { sumDisarm(); if (flow.step === 'progsum') renderSummary(); }, 4000);
+      } else {
+        sumDisarm();
+        STRIDE.progReset(e.id, e.level);
+      }
+      renderSummary();
+    });
+    c.appendChild(reset);
+    (e.last || []).forEach(r => {
+      const t = STRIDE.progRunText(r), row = document.createElement('div');
+      row.className = 'run';
+      row.innerHTML = '<div class="rt"><div class="h">' + STRIDE.esc(t.head) + '</div><div class="s">' + STRIDE.esc(t.stats) + '</div></div>';
+      const again = document.createElement('button');
+      again.className = 'slab again';
+      again.innerHTML = 'DO THIS<br>ONE AGAIN';
+      tap(again, () => {
+        STRIDE.progRestart(e.id, e.level, r.week, r.day);
+        flow.openProgram({id: e.id, level: e.level, week: r.week, day: r.day});
+      });
+      row.appendChild(again);
+      c.appendChild(row);
+    });
+    box.appendChild(c);
+  });
+}
+
+tap($('btnMyProgress'), () => { sumPage = 0; sumDisarm(); flow.go('progsum'); });
+tap($('btnSumMore'), () => { sumPage++; sumDisarm(); renderSummary(); });
 
 renderPlan();
 redo.push(renderPlan);

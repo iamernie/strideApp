@@ -34,6 +34,10 @@
    section 6f, training programs on Clay (the list, the start screen, the
    warning, the run strip), with marked lines in mi(), adapt(), flow(), the
    desktop stub and qpOpen() (the program's cap on the speed presets).
+   EV10: progress in section 6f (where a walker left off, done marks, SKIP),
+   and flow.setProgram() opening at the remembered session; the summary
+   screen (each program's status and kept sessions, RESTART PROGRAM, DO THIS
+   ONE AGAIN) and flow.openProgram().
    =========================================================================== */
 (function (global) {
 'use strict';
@@ -963,11 +967,25 @@ function flow(onStep) {
        until progress is kept. */
     program: null,
     setProgram: function (p) {
-      f.program = { id: p.id, level: (p.levels[0] || {}).id || '', week: 1, day: 1 };
+      /* EV10: opens where this walker left off, on the first level they have
+         a place in; a Guest, or somebody new to it, starts at week 1 day 1. */
+      var level = (p.levels[0] || {}).id || '', pr = null;
+      for (var i = 0; i < p.levels.length && !pr; i++) {
+        pr = progProgress(p.id, p.levels[i].id);
+        if (pr) level = p.levels[i].id;
+      }
+      f.program = { id: p.id, level: level, week: pr ? pr.week : 1, day: pr ? pr.day : 1 };
+      return f.go('progstart');
+    },
+
+    /** EV10: straight to one session's start screen, from the summary's DO THIS ONE AGAIN. */
+    openProgram: function (sel) {
+      f.program = { id: sel.id, level: sel.level, week: sel.week, day: sel.day };
       return f.go('progstart');
     },
 
     back: function () {
+      if (f.step === 'progsum') return f.go('programs');     // Fork (ernie/stride), EV10
       if (f.step === 'progstart') return f.go('programs');   // Fork (ernie/stride), EV9
       if (f.step === 'programs')  return f.go('control');    // Fork (ernie/stride), EV9
       if (f.step === 'plan')    return f.go('control');
@@ -1637,6 +1655,25 @@ function stub() {
     return JSON.stringify(out);
   };
   s.chooseProgram = function () { console.log('Stride.chooseProgram', [].slice.call(arguments)); return true; };
+  /* EV10: day 1 done on the desktop, so the done marks and SKIP can be seen. */
+  var pretendAt = { week: 1, day: 2, done: [[1, 1]], complete: false };
+  s.programProgress = function () { return JSON.stringify(pretendAt); };
+  s.skipProgramDay = function () {
+    if (pretendAt.day < 3) pretendAt.day++;
+    else if (pretendAt.week < 2) { pretendAt.week = 2; pretendAt.day = 1; }
+    return JSON.stringify(pretendAt);
+  };
+  s.programSummary = function () {
+    return JSON.stringify([{ id: 'hills', level: 'beginner', name: 'Hill walk', levelName: 'Beginner',
+      week: pretendAt.week, day: pretendAt.day, done: pretendAt.done, complete: false, started: true,
+      sessions: pretendAt.done.length, runs: 2, weeks: [[1, 3], [2, 3]],
+      last: [{ week: 1, day: 1, started_epoch_ms: Date.now() - 86400000, sec: 1812, m: 2480, avg_kph: 4.9,
+               max_grade: 3, kcal: 131, completed: true, ended_early: false, scale_avg: 96 },
+             { week: 1, day: 1, started_epoch_ms: Date.now() - 3 * 86400000, sec: 420, m: 540, avg_kph: 4.6,
+               max_grade: 3, kcal: 28, completed: false, ended_early: true, scale_avg: 100 }] }]);
+  };
+  s.resetProgram = function () { console.log('Stride.resetProgram', [].slice.call(arguments)); };
+  s.restartSession = function (id, level, week, day) { pretendAt.week = week; pretendAt.day = day; return JSON.stringify(pretendAt); };
   s.resumePlan = function () { console.log('Stride.resumePlan'); };
   s.stopProgram = function () { console.log('Stride.stopProgram'); };
   global.Stride = s;
@@ -2479,6 +2516,122 @@ function progStrip(s) {
   };
 }
 
+/* ---- progress (EV10) ------------------------------------------------------
+   Kept by Kotlin per walker, program and level (ProgramProgress.kt): the
+   session that is next and the sessions done. A Guest has none, so every one
+   of these answers null or false for a Guest and the screen shows nothing. */
+
+/** {week, day, done: [[w, d], ...], complete}, or null when nothing is kept. */
+function progProgress(id, level) {
+  if (!progHere() || typeof global.Stride.programProgress !== 'function') return null;
+  try {
+    var o = JSON.parse(global.Stride.programProgress(id, level) || '{}');
+    return o && o.week > 0 && o.day > 0 ? o : null;
+  } catch (e) { return null; }
+}
+
+/** SKIP THIS DAY: the new progress, or null if nothing was kept (a Guest). */
+function progSkip(id, level) {
+  if (!progHere() || typeof global.Stride.skipProgramDay !== 'function') return null;
+  try {
+    var o = JSON.parse(global.Stride.skipProgramDay(id, level) || '{}');
+    return o && o.week > 0 ? o : null;
+  } catch (e) { return null; }
+}
+
+function progIsDone(pr, week, day) {
+  return !!pr && (pr.done || []).some(function (d) { return d[0] === week && d[1] === day; });
+}
+
+/** Every day of the week done. `days` is how many the week has. */
+function progWeekDone(pr, week, days) {
+  for (var d = 1; d <= days; d++) if (!progIsDone(pr, week, d)) return false;
+  return days > 0;
+}
+
+/** "Next up: Week 2, Day 3", "Program complete", or "". */
+function progNextText(pr) {
+  if (!pr) return '';
+  return pr.complete ? 'Program complete' : 'Next up: Week ' + pr.week + ', Day ' + pr.day;
+}
+
+/** The picker card's line: the first level with a place kept, named when there is more than one. */
+function progCardLine(p) {
+  var levels = p.levels || [];
+  for (var i = 0; i < levels.length; i++) {
+    var pr = progProgress(p.id, levels[i].id);
+    if (!pr) continue;
+    var at = pr.complete ? 'Complete' : 'Week ' + pr.week + ', Day ' + pr.day;
+    return levels.length > 1 ? levels[i].name + ': ' + at : at;
+  }
+  return '';
+}
+
+/* ---- the summary screen (EV10) ---------------------------------------------
+   Every program and level this walker has started, with the sessions kept
+   (ProgramHistory.kt). A Guest has nothing kept, so the list is empty. */
+
+/** Programs and levels with something kept, or []. See MainActivity.programSummary. */
+function progSummaryList() {
+  if (!progHere() || typeof global.Stride.programSummary !== 'function') return [];
+  try {
+    var l = JSON.parse(global.Stride.programSummary() || '[]');
+    return Array.isArray(l) ? l.filter(function (e) { return e.started; }) : [];
+  } catch (e) { return []; }
+}
+
+/** RESTART PROGRAM: the walker's place and sessions in it, cleared. */
+function progReset(id, level) {
+  if (!progHere() || typeof global.Stride.resetProgram !== 'function') return;
+  try { global.Stride.resetProgram(id, level); } catch (e) { /* nothing to undo */ }
+}
+
+/** DO THIS ONE AGAIN: that session is next. The new progress, or null. */
+function progRestart(id, level, week, day) {
+  if (!progHere() || typeof global.Stride.restartSession !== 'function') return null;
+  try {
+    var o = JSON.parse(global.Stride.restartSession(id, level, week, day) || '{}');
+    return o && o.week > 0 ? o : null;
+  } catch (e) { return null; }
+}
+
+var PROG_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** "3 Jan", by hand like nf(): no locale data to depend on. 0 is a walk the console could not date. */
+function progDate(ms) {
+  if (!(ms > 0)) return 'no date';
+  var d = new Date(ms);
+  return d.getDate() + ' ' + PROG_MONTHS[d.getMonth()];
+}
+
+/**
+ * One kept session as two lines of text, every number in the walker's unit.
+ *   head   "3 Jan · Week 1, Day 2 · done" or "... · ended early"
+ *   stats  "31:20 · 3.15 km · 6.3 km/h · max 6.0% · 142 kcal · 90%"
+ */
+function progRunText(r) {
+  return {
+    head: progDate(r.started_epoch_ms) + ' · Week ' + r.week + ', Day ' + r.day + ' · ' +
+          (r.completed ? 'done' : 'ended early'),
+    stats: mmss(r.sec) + ' · ' + progDist(r.m) + ' · ' + spd(r.avg_kph) + ' ' + spdUnit() +
+           ' · max ' + (r.max_grade || 0).toFixed(1) + '% · ' + nf(r.kcal) + ' kcal · ' +
+           (r.scale_avg == null ? 100 : r.scale_avg) + '%'
+  };
+}
+
+/** The done-days bar: per week, per day, done or not, and which one is next. */
+function progWeekBar(e) {
+  var done = {};
+  (e.done || []).forEach(function (d) { done[d[0] + '|' + d[1]] = true; });
+  return (e.weeks || []).map(function (w) {
+    var days = [];
+    for (var d = 1; d <= w[1]; d++) {
+      days.push({ day: d, done: !!done[w[0] + '|' + d], next: !e.complete && e.week === w[0] && e.day === d });
+    }
+    return { week: w[0], days: days };
+  });
+}
+
 /** The quick pick's limits: the board's, with the program's cap as the top while one runs. */
 function progLimits(raw, lim) {
   var cap = raw && raw.program ? raw.capKph || 0 : 0;
@@ -2776,6 +2929,18 @@ global.STRIDE = {
   progKeyLine: progKeyLine,
   progBegin: progBegin,
   progStrip: progStrip,
+  // Fork (ernie/stride), EV10: progress, Clay only (section 6f)
+  progProgress: progProgress,
+  progSkip: progSkip,
+  progIsDone: progIsDone,
+  progWeekDone: progWeekDone,
+  progNextText: progNextText,
+  progCardLine: progCardLine,
+  progSummaryList: progSummaryList,
+  progReset: progReset,
+  progRestart: progRestart,
+  progRunText: progRunText,
+  progWeekBar: progWeekBar,
   durationLabel: durationLabel,
   fanName: fanName,
   fanLabel: fanLabel,

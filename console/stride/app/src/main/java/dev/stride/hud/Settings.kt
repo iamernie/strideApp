@@ -39,7 +39,10 @@ import org.json.JSONObject
  * kept off the Apps panel, `hud_corner`, the floating HUD's corner, and (EV8)
  * `speaker_live`, the speaker keep-alive (SpeakerKeepAlive), and (EV9)
  * `programs_on` and `program_banner_every` for training programs and the
- * walker's `max_kph`, marked "Fork (ernie/stride)".
+ * walker's `max_kph`, and (EV10) `program_progress` and `program_history`,
+ * each walker's place and sessions in each program, kept through a settings
+ * reset, and a setter for `max_kph`,
+ * marked "Fork (ernie/stride)".
  */
 class Settings(context: Context) {
 
@@ -113,6 +116,10 @@ class Settings(context: Context) {
         const val PROGRAMS_ON = "programs_on"
         /** The warning banner before every program session. Read by the page. */
         const val PROGRAM_BANNER_EVERY = "program_banner_every"
+        /** EV10: where each walker is in each program. See ProgramProgress. */
+        const val PROGRAM_PROGRESS = "program_progress"
+        /** EV10: each walker's program sessions, for the summary screen. See ProgramHistory. */
+        const val PROGRAM_HISTORY = "program_history"
 
         /**
          * How fast a guided walk may move the deck, as three named presets
@@ -472,6 +479,49 @@ class Settings(context: Context) {
     /** On unless turned off. No native behaviour: the page decides when the banner shows. */
     fun programBannerEvery(): Boolean = prefs.getBoolean(PROGRAM_BANNER_EVERY, true)
 
+    /** EV10: a walker's place in one program and level, or null. A blank id (Guest) is always null. */
+    fun programProgress(walkerId: String, programId: String, levelId: String): ProgramProgress.Spot? =
+        ProgramProgress.read(prefs.getString(PROGRAM_PROGRESS, null), walkerId, programId, levelId)
+
+    /**
+     * EV10: change a walker's place in one program and level. Read, changed and
+     * written in one step, because the finish arrives on the poll thread and a
+     * skip on the page's. A blank id (Guest) writes nothing.
+     */
+    @Synchronized fun updateProgramProgress(walkerId: String, programId: String, levelId: String,
+                                            change: (ProgramProgress.Spot?) -> ProgramProgress.Spot): ProgramProgress.Spot? {
+        if (walkerId.isBlank()) return null
+        val all = prefs.getString(PROGRAM_PROGRESS, null)
+        val s = change(ProgramProgress.read(all, walkerId, programId, levelId))
+        prefs.edit().putString(PROGRAM_PROGRESS, ProgramProgress.write(all, walkerId, programId, levelId, s)).apply()
+        return s
+    }
+
+    /** EV10: a walker's sessions in one program and level, newest first. Empty for a Guest. */
+    fun programHistory(walkerId: String, programId: String, levelId: String): List<ProgramHistory.Run> =
+        ProgramHistory.read(prefs.getString(PROGRAM_HISTORY, null), walkerId, programId, levelId)
+
+    /** EV10: keep one finished session. A blank id (Guest) writes nothing. */
+    @Synchronized fun addProgramRun(walkerId: String, programId: String, levelId: String, r: ProgramHistory.Run) {
+        if (walkerId.isBlank()) return
+        val all = prefs.getString(PROGRAM_HISTORY, null)
+        prefs.edit().putString(PROGRAM_HISTORY, ProgramHistory.add(all, walkerId, programId, levelId, r)).apply()
+    }
+
+    /** EV10: RESTART PROGRAM: this walker's place and sessions in one program and level, gone. */
+    @Synchronized fun resetProgram(walkerId: String, programId: String, levelId: String) {
+        if (walkerId.isBlank()) return
+        prefs.edit()
+            .putString(PROGRAM_PROGRESS, ProgramProgress.clear(prefs.getString(PROGRAM_PROGRESS, null), walkerId, programId, levelId))
+            .putString(PROGRAM_HISTORY, ProgramHistory.drop(prefs.getString(PROGRAM_HISTORY, null), walkerId, programId, levelId))
+            .apply()
+    }
+
+    /** EV10: a walker's top speed in a program, km/h; 0 clears it. Nobody by that name, nothing changes. */
+    fun setMaxKph(name: String, kph: Double) {
+        savePeople(people().map { if (it.name == name) it.copy(maxKph = kph.coerceAtLeast(0.0)) else it })
+    }
+
     // --- the whole thing, for the settings screen ------------------------------
 
     /**
@@ -556,9 +606,14 @@ class Settings(context: Context) {
     fun resetSettings() {
         val keep = prefs.getString(PEOPLE, null)
         val ui = prefs.getString(MainActivity.PREF_UI, MainActivity.DEFAULT_UI)
+        // Fork (ernie/stride), EV10: progress belongs with the people, not the settings.
+        val progress = prefs.getString(PROGRAM_PROGRESS, null)
+        val runs = prefs.getString(PROGRAM_HISTORY, null)
         prefs.edit().clear()
             .putString(PEOPLE, keep)
             .putString(MainActivity.PREF_UI, ui)
+            .putString(PROGRAM_PROGRESS, progress)
+            .putString(PROGRAM_HISTORY, runs)
             .apply()
     }
 }
