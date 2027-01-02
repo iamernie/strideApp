@@ -2,13 +2,17 @@
 
 The fork's own record. Every build that reaches the treadmill gets an entry here, in the same commit that bumps `strideEvVersion` in `console/stride/gradle.properties`. Upstream's own releases stay in `RELEASE_NOTES.md`; this file lists only what the fork adds or changes on top of them. Scheme: the upstream version, then `-EV<n>`; `n` goes up by one per console build.
 
-## 1.0.3-EV15 (2027-01-02)
+## 1.0.3-EV16 (2027-01-02)
 
-Base: upstream 1.0.3 (keranm/strideApp) plus the FitPro 2 cold-start fix. On top of EV14. Owner: "I want that map in the middle of the screen using the theme. Not a big full screen image on its own."
+Base: upstream 1.0.3 (keranm/strideApp) plus the FitPro 2 cold-start fix. On top of EV15.
 
 ### Changed
 - The map box is a middle box on every theme: Clay, Daylight and Pacer had taken nearly the whole width and now leave the theme's scene on either side, as the other four already did.
 - The map now waits for the card to be laid out before it takes its size, so the first frame shows the whole box filled instead of the left half.
+
+## 1.0.3-EV15 (2027-01-02)
+
+Base: upstream 1.0.3 (keranm/strideApp) plus the FitPro 2 cold-start fix. On top of EV14. Owner: "I want that map in the middle of the screen using the theme. Not a big full screen image on its own."
 
 ### Added
 - The map (`stride-route.js`, `Tiles.kt`, `RouteShape.kt`): a route with a shape draws its map in each theme's middle place, the box where the theme draws a route's hills, in the theme's frame and colours, with the theme's header, hero and control row untouched above and below. The orange line is the route, the green ring the start, the red dot where you are, placed by belt metres along the shape (there and back for an open route, a lap again for a loop). The elevation strip runs along the bottom edge of the same box, from the route's own heights, with the same dot on it. Two views: the whole route on the start screen (PREVIEW) and until the walk begins, then a closer view that follows the dot and recentres only when the dot nears the edge. Settings, My routes, While I walk a route chooses the map or the hills drawing (default map); slopes-only routes keep their hills whatever it says.
