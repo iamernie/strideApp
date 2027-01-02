@@ -842,9 +842,9 @@ const flow = STRIDE.flow((step, f) => {
   $('btnSkipDay').classList.add('gone');   // EV10: renderProgStart() shows it when it applies
   /* EV10: My progress is for a walker with a name; a Guest keeps nothing to show. */
   $('btnMyProgress').classList.toggle('gone', step !== 'programs' || !STRIDE.progWalkerId(f.profile));
-  $('btnSumMore').classList.add('gone');   // renderSummary() shows it past two cards
+  $('btnSumMore').classList.add('gone');   // renderProgSum() shows it past two cards
   if (step === 'programs') renderPrograms();
-  if (step === 'progsum') renderSummary();
+  if (step === 'progsum') renderProgSum();
   if (step === 'progstart') { progAcked = false; progWhy = ''; renderProgStart(); }
   STRIDE.routeBar(step === 'plan' && flow.pickingRoute(), renderPlan, flow.clearRoute);
   // The routes card only exists when there are routes, and they can arrive
@@ -1111,8 +1111,12 @@ function sumDisarm() {
   clearTimeout(sumTimer);
 }
 
-function renderSummary() {
-  const list = STRIDE.progSummaryList(), pages = Math.max(1, Math.ceil(list.length / 2));
+/* Not renderSummary: that name is the workout summary's, further down, and a
+   second function declaration with the same name silently replaces the first. */
+function renderProgSum() {
+  let list = [];
+  try { list = STRIDE.progSummaryList(); } catch (e) { list = []; }   // a failed call shows the empty text
+  const pages = Math.max(1, Math.ceil(list.length / 2));
   if (sumPage >= pages) sumPage = 0;
   $('psEmpty').classList.toggle('gone', list.length > 0);
   $('btnSumMore').classList.toggle('gone', list.length <= 2);
@@ -1136,12 +1140,12 @@ function renderSummary() {
       if (sumArmed !== key) {
         sumArmed = key;
         clearTimeout(sumTimer);
-        sumTimer = setTimeout(() => { sumDisarm(); if (flow.step === 'progsum') renderSummary(); }, 4000);
+        sumTimer = setTimeout(() => { sumDisarm(); if (flow.step === 'progsum') renderProgSum(); }, 4000);
       } else {
         sumDisarm();
         STRIDE.progReset(e.id, e.level);
       }
-      renderSummary();
+      renderProgSum();
     });
     c.appendChild(reset);
     (e.last || []).forEach(r => {
@@ -1163,7 +1167,7 @@ function renderSummary() {
 }
 
 tap($('btnMyProgress'), () => { sumPage = 0; sumDisarm(); flow.go('progsum'); });
-tap($('btnSumMore'), () => { sumPage++; sumDisarm(); renderSummary(); });
+tap($('btnSumMore'), () => { sumPage++; sumDisarm(); renderProgSum(); });
 
 renderPlan();
 redo.push(renderPlan);
@@ -1426,18 +1430,22 @@ window.render = function(raw) {
   $('paused').classList.toggle('on', s.phase === 'paused');
   if (s.phase === 'paused') $('pausedWhere').textContent =
     (STRIDE.pausedEnd($('btnEnd'), s.ramping, 'END WORKOUT') ? 'The belt is slowing  ·  ' : '') +
-    (guided && s.segment.name ? s.segment.name + ' · ' : '') + STRIDE.km(s.session.distance) + ' ' + STRIDE.distUnit() + ' in · ' + mmss(s.session.elapsed);
+    (guided && (s.segment || {}).name ? s.segment.name + ' · ' : '') + STRIDE.km((s.session || {}).distance || 0) + ' ' +
+    STRIDE.distUnit() + ' in · ' + mmss((s.session || {}).elapsed || 0);
 };
 
+/* adapt() always builds plan, segment and session; the guards are for a caller
+   that hands over something else, so one bad call cannot stop every render tick. */
 function nextGrade(s) {
-  const st = s.plan.steps[s.segment.index];
-  return st ? st.incline : s.segment.nextIncline;
+  const seg = (s && s.segment) || {}, st = ((s && s.plan && s.plan.steps) || [])[seg.index];
+  return st ? st.incline : seg.nextIncline;
 }
 
 /* Built when the summary arrives and again only if what it says changes: the
    coach's line and the achievements can land a moment after the belt stops. */
 let sumKey = '';
 function renderSummary(s, planned) {
+  if (!s || !s.session || !s.plan) return;
   const key = JSON.stringify([s.session, s.summaryLine, s.plan.name]);
   $('sign').style.display = $('infield').style.display = 'none';
   if (planned) drawPath(1); else drawLane(1);

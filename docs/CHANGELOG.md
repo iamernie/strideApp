@@ -2,6 +2,10 @@
 
 The fork's own record. Every build that reaches the treadmill gets an entry here, in the same commit that bumps `strideEvVersion` in `console/stride/gradle.properties`. Upstream's own releases stay in `RELEASE_NOTES.md`; this file lists only what the fork adds or changes on top of them. Scheme: the upstream version, then `-EV<n>`; `n` goes up by one per console build.
 
+## 1.0.3-EV11 (2027-01-01)
+
+- Clay: My progress drew no rows (its renderer shared a name with the workout summary's); fixed, and an empty state shows when nothing is stored.
+
 ## 1.0.3-EV10 (2027-01-01)
 
 Base: upstream 1.0.3 (keranm/strideApp) plus the FitPro 2 cold-start fix. On top of EV9; the program screens are still on the Clay interface only.

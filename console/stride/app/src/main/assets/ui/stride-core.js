@@ -2576,7 +2576,13 @@ function progSummaryList() {
   if (!progHere() || typeof global.Stride.programSummary !== 'function') return [];
   try {
     var l = JSON.parse(global.Stride.programSummary() || '[]');
-    return Array.isArray(l) ? l.filter(function (e) { return e.started; }) : [];
+    /* `started` is the native's word for it (a place stored, or a session kept).
+       A place moved off Week 1, Day 1 by a skip or a restart, a done mark or a
+       kept session counts too, in case an older build leaves the flag out. */
+    return Array.isArray(l) ? l.filter(function (e) {
+      return e && (e.started || e.week > 1 || e.day > 1 || (e.done || []).length > 0 ||
+                   e.runs > 0 || (e.last || []).length > 0);
+    }) : [];
   } catch (e) { return []; }
 }
 
