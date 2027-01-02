@@ -8,7 +8,8 @@
      EV9: training programs (stride-core.js §6f): the Programs tile, the program list
      and start screen with the warning, the run strip in #seg, and RESUME PLAN.
      EV10: each walker's place in a program, SKIP THIS DAY, and My progress
-     (RESTART PROGRAM, DO THIS ONE AGAIN, the last sessions' numbers). -->
+     (RESTART PROGRAM, DO THIS ONE AGAIN, the last sessions' numbers).
+     EV12: the heart chip in the run strip, and the strap line on the warning card. -->
 
 <head>
 <meta charset="utf-8">
@@ -252,6 +253,14 @@ button{font-family:inherit;font-weight:700;color:inherit;background:none;border:
 #segNext.notice{color:var(--coral)}
 #segNext.warn,.mid .warnc{color:#a96a0c}
 .try .chip{display:inline-block;height:34px;line-height:34px;padding:0 10px;margin-right:10px;border-radius:17px;background:var(--coral);color:var(--light);font-size:19px}
+/* EV12: the heart chip, the same pill as the scale chip, coloured by what the
+   zone control is doing: coral easing, ocean giving back, sea in the zone. */
+.hchip{display:inline-block;height:30px;line-height:30px;padding:0 10px;margin-left:10px;border-radius:15px;font-size:17px;vertical-align:1px;color:var(--light);background:var(--coral)}
+.hchip.give{background:var(--ocean)}
+.hchip.in{background:#3f8f7f}
+.hchip.out{background:#a96a0c}
+.hchip.off{background:var(--line);color:var(--dim)}
+.pbanner .hz{margin-top:8px;font-size:17px;font-weight:500;color:var(--dim)}
 
 /* ===================== live ============================================== */
 .top{position:absolute;top:18px;font-size:24px;line-height:36px}
@@ -1054,6 +1063,8 @@ function renderProgBanner() {
         'Use caution, and test it first with the safety key clipped on. Hold a rail when it speeds up. ' +
         'Minus always works. STOP ends it.</div>'
       : '<div class="kk">BEFORE YOU BEGIN</div>') +
+    /* EV12: what a strap changes, said before the walk rather than discovered in it. */
+    '<div class="hz">With a heart strap the program holds your pace in a zone for your level; without one it follows the steps.</div>' +
     '<div class="ky' + (progKeyOut ? ' out' : '') + '">' + STRIDE.esc(STRIDE.progKeyLine(progKeyOut)) + '</div>' +
     (progBannerShown && !progAcked ? '<button class="slab" id="psAck">I UNDERSTAND</button>'
       : progBannerShown ? '<div class="ok">Understood. Tap BEGIN when you are ready.</div>' : '') +
@@ -1420,7 +1431,8 @@ window.render = function(raw) {
   if (ps && !timed) {
     $('segName').innerHTML = '<i class="kd k-' + STRIDE.esc(ps.kind) + '"></i>' + STRIDE.esc(ps.title);
     $('segMeta').innerHTML = STRIDE.esc(ps.meta) +
-      (ps.max ? ' · <span class="' + (ps.over ? 'warnc' : '') + '">' + STRIDE.esc(ps.max) + (ps.over ? ', above the cap' : '') + '</span>' : '');
+      (ps.max ? ' · <span class="' + (ps.over ? 'warnc' : '') + '">' + STRIDE.esc(ps.max) + (ps.over ? ', above the cap' : '') + '</span>' : '') +
+      '<span class="hchip ' + ps.heart.tone + '">' + STRIDE.esc(ps.heart.text) + '</span>';   // EV12
     const line = ps.note || ps.next;
     $('segNext').textContent = line;
     $('segNext').classList.toggle('notice', !ps.note && ps.notice);

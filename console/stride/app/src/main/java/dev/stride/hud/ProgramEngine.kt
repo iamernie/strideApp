@@ -26,7 +26,9 @@ import org.json.JSONObject
  * - RESUME PLAN clears the factor and ramps back at the rising rate;
  * - every speed is capped at [cap], the lowest of board, program, level and
  *   walker ([capOf]), except a physical key above it, which is followed and
- *   never pulled down.
+ *   never pulled down;
+ * - EV12: with a heart strap, the speed is held in the level's zone by
+ *   0.2 km/h at a time every 15 seconds ([heart]), apart from the scale.
  */
 class ProgramEngine(
     val programName: String,
@@ -38,6 +40,11 @@ class ProgramEngine(
     /** km/h, already the lowest of the four. See [capOf]. */
     val cap: Double,
     private val minKph: Double,
+    /** EV12: the level's heart-rate zone, fractions of HRmax. */
+    val zoneLo: Double = Program.DEFAULT_ZONE_LO,
+    val zoneHi: Double = Program.DEFAULT_ZONE_HI,
+    /** EV12: the walker's 220 minus age, or 0 when no age is set (a Guest, or somebody who has not said). */
+    walkerHrMax: Int = 0,
 ) {
     companion object {
         const val UP_KPH_PER_SEC = 0.5
@@ -49,6 +56,21 @@ class ProgramEngine(
         const val BY_HAND_KPH = CoolDown.BY_HAND_KPH
         /** A gap longer than this is a stall or a pause, not time to catch up on. */
         const val MAX_STEP_MS = 1_000L
+
+        /* EV12: heart-rate control (owner's decisions, 2027-01-01). */
+        /** One look at the heart, and at most one change, this often. */
+        const val HR_EVERY_MS = 15_000L
+        /** No valid strap reading for this long and control is off. */
+        const val HR_LOST_MS = 30_000L
+        /** What one look takes off or gives back. */
+        const val HR_STEP_KPH = 0.2
+        /** 220 minus 40: the maximum for a walker with no age. */
+        const val DEFAULT_HR_MAX = 180
+        /** How long a heart message stays on the notice line. */
+        const val HR_NOTE_MS = 8_000L
+
+        /** A strap number the app believes: HeartRate drops 0 and anything above 250 already. */
+        fun validBpm(bpm: Int): Boolean = bpm in 1..250
 
         /** On the 0.1 km/h grid, killing float drift. */
         fun grid(kph: Double): Double = Math.round(kph * 10.0) / 10.0
@@ -74,9 +96,19 @@ class ProgramEngine(
         fun holdsStep(chosen: Double, original: Double): Boolean =
             chosen > grid(original * MAX_SCALE) + 0.05 || chosen < grid(original * MIN_SCALE) - 0.05
 
-        /** A step's speed under [scale], on the grid, inside the board minimum and [cap]. */
+        /**
+         * A step's speed under [scale], on the grid, inside the board minimum
+         * and [cap]. EV12: [trim] comes off the capped speed, so a step the cap
+         * already holds down still feels the first 0.2 of a trim.
+         */
         fun scaled(original: Double, scale: Double, trim: Double, minKph: Double, cap: Double): Double {
-            val v = grid(original * scale - trim).coerceAtLeast(minKph)
+            val v = grid(top(original, scale, cap) - trim).coerceAtLeast(minKph)
+            return if (cap > 0.0) minOf(v, grid(cap)) else v
+        }
+
+        /** EV12: the step's speed times the scale, under [cap]: the most a give-back may return to. */
+        fun top(original: Double, scale: Double, cap: Double): Double {
+            val v = grid(original * scale)
             return if (cap > 0.0) minOf(v, grid(cap)) else v
         }
 
@@ -109,9 +141,40 @@ class ProgramEngine(
         private set
     var scale = 1.0
         private set
-    /** Heart-rate trim, km/h taken off the scaled speed. Always 0 until heart-rate control lands. */
+    /**
+     * EV12: heart-rate trim, km/h taken off the step's speed times the scale.
+     * Never below 0, so a give-back can only return what was taken. Kept apart
+     * from [scale] so the percent the walker sees is the walker's own; a step
+     * change starts it again at 0, and RESUME PLAN leaves it alone.
+     */
     var trimKph = 0.0
         private set
+
+    /** EV12: what heart-rate control is doing. */
+    enum class Hr(val key: String) { OFF("off"), STEADY("steady"), TRIM("trim"), GIVEBACK("giveback") }
+
+    /** EV12: a line for the notice strip. */
+    enum class HrNote(val key: String) { HIGH("high"), LOW("low"), NO_AGE("noage") }
+
+    /** The maximum the zone is worked out from. */
+    val hrMax: Int = if (walkerHrMax > 0) walkerHrMax else DEFAULT_HR_MAX
+    /** True when there was no age, so the strip says "220 minus 40" once. */
+    val hrMaxAssumed: Boolean = walkerHrMax <= 0
+    val zoneLoBpm: Int get() = Math.round(zoneLo * hrMax).toInt()
+    val zoneHiBpm: Int get() = Math.round(zoneHi * hrMax).toInt()
+
+    /** True while a valid strap reading has come in within [HR_LOST_MS]. */
+    var hrOn = false
+        private set
+    /** The last valid reading, 0 before the first. */
+    var hrBpm = 0
+        private set
+    private var hrSeenAt = 0L
+    private var hrNextAt = 0L
+    private var hrRestart = true
+    private var hrNote: HrNote? = null
+    private var hrNoteAt = 0L
+    private var noAgeSaid = false
     /** A speed held for the rest of this step, or null. */
     var heldKph: Double? = null
         private set
@@ -182,6 +245,10 @@ class ProgramEngine(
             moved = true
             // A hold belongs to the step it was made in.
             heldKph = null
+            // EV12: and so does a heart-rate trim. The new step starts at its own
+            // speed times the scale, and the 15 seconds start again from there.
+            trimKph = 0.0
+            hrRestart = true
         }
         if (index >= steps.size) { finished = true; return Tick.DONE }
         return if (moved) Tick.NEXT else Tick.SAME
@@ -225,31 +292,116 @@ class ProgramEngine(
 
     /**
      * A speed chosen by the walker, from the page or a physical key. Sets the
-     * factor against this step's original speed, clears the heart-rate trim,
-     * and holds the step when the choice is above the program or below the floor.
+     * factor against this step's original speed, and holds the step when the
+     * choice is above the program or below the floor.
+     *
+     * EV12: a speed-up that stays under the step's speed times the scale,
+     * made while the heart trim has the belt lower, is the walker taking back
+     * some of the trim: the scale stays where it is (a speed-up never lowers
+     * it) and the trim shrinks to match, so the next trim carries on from the
+     * speed chosen. Any other change sets the scale as before, with no trim.
      */
     @Synchronized fun manual(chosen: Double) {
         val s = step ?: return
-        trimKph = 0.0
+        val before = heldKph ?: scaled(s.kph, scale, trimKph, minKph, cap)
+        val full = top(s.kph, scale, cap)
         asked = chosen
         pos = chosen
         if (chosen < minKph - 0.05) {
+            trimKph = 0.0
             stoppedByHand = true
             heldKph = chosen
             return
         }
         stoppedByHand = false
+        if (trimKph > 0.0 && heldKph == null && chosen > before + 0.05 && chosen < full - 0.05) {
+            trimKph = grid(full - chosen)
+            return
+        }
+        trimKph = 0.0
         scale = scaleFor(chosen, s.kph)
         heldKph = if (holdsStep(chosen, s.kph)) chosen else null
     }
 
-    /** RESUME PLAN: back to the program speed, at the rising rate, inside the cap. */
+    /**
+     * RESUME PLAN: back to the program speed, at the rising rate, inside the
+     * cap. EV12: the heart trim stays; it answers the heart, not the walker.
+     */
     @Synchronized fun resumePlan() {
         scale = 1.0
-        trimKph = 0.0
         heldKph = null
         stoppedByHand = false
     }
+
+    /**
+     * EV12: heart-rate control. Called every poll while the session is ACTIVE,
+     * with the strap's reading ([bpm], 0 when there is none) and a monotonic
+     * clock in ms. Strap only: the grips drop out on hills, so the caller
+     * never passes their number.
+     *
+     * - A valid reading turns control on. Nothing valid for [HR_LOST_MS]
+     *   turns it off and drops the trim, so the belt follows the step's own
+     *   speed times the scale, as it does with no strap at all.
+     * - Every [HR_EVERY_MS], on a valid reading: above the zone, take
+     *   [HR_STEP_KPH] off; below it, give [HR_STEP_KPH] back. A give-back
+     *   never passes the step's speed times the scale (the trim stops at 0),
+     *   and a trim never takes the target under half the step's speed, the
+     *   same floor as a slow-down by hand.
+     * - A step held by hand, or a belt stopped by hand, is the walker's and is
+     *   left alone.
+     *
+     * Returns true when the trim changed, for the log.
+     */
+    @Synchronized fun heart(bpm: Int, now: Long): Boolean {
+        val s = step ?: return false
+        if (finished) return false
+        val valid = validBpm(bpm)
+        if (valid) {
+            hrBpm = bpm
+            hrSeenAt = now
+            if (!hrOn) {
+                hrOn = true
+                hrRestart = true
+                if (hrMaxAssumed && !noAgeSaid) { noAgeSaid = true; note(HrNote.NO_AGE, now) }
+            }
+        }
+        if (hrOn && now - hrSeenAt >= HR_LOST_MS) {
+            hrOn = false
+            trimKph = 0.0
+            return false
+        }
+        if (!hrOn) return false
+        if (hrRestart) { hrRestart = false; hrNextAt = now + HR_EVERY_MS }
+        if (!valid || now < hrNextAt) return false
+        hrNextAt = now + HR_EVERY_MS
+        if (heldKph != null || stoppedByHand) return false
+        val most = grid(top(s.kph, scale, cap) - s.kph * MIN_SCALE).coerceAtLeast(0.0)
+        val was = trimKph
+        when {
+            bpm > zoneHiBpm -> trimKph = grid(minOf(trimKph + HR_STEP_KPH, most))
+            bpm < zoneLoBpm -> trimKph = grid(maxOf(trimKph - HR_STEP_KPH, 0.0))
+        }
+        if (Math.abs(trimKph - was) < 0.05) return false
+        note(if (trimKph > was) HrNote.HIGH else HrNote.LOW, now)
+        return true
+    }
+
+    private fun note(n: HrNote, now: Long) { hrNote = n; hrNoteAt = now }
+
+    /** EV12: the control state for the strip. */
+    @Synchronized fun hrState(): Hr = when {
+        !hrOn -> Hr.OFF
+        hrBpm > zoneHiBpm && heldKph == null && !stoppedByHand -> Hr.TRIM
+        hrBpm < zoneLoBpm && trimKph > 0.0 && heldKph == null && !stoppedByHand -> Hr.GIVEBACK
+        else -> Hr.STEADY
+    }
+
+    /** EV12: inside the zone on the last reading, or null while control is off. */
+    @Synchronized fun hrInZone(): Boolean? = if (!hrOn) null else hrBpm in zoneLoBpm..zoneHiBpm
+
+    /** EV12: the heart message to show now, or null. Each one stays up [HR_NOTE_MS]. */
+    @Synchronized fun hrNoteNow(now: Long): HrNote? =
+        hrNote?.takeIf { now - hrNoteAt < HR_NOTE_MS }
 
     /**
      * The speed to write now, or null to write nothing. [current] is what the

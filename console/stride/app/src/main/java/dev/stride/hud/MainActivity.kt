@@ -46,7 +46,9 @@ import kotlin.concurrent.thread
  * walker, recorded when a program's last step ends, with the programProgress,
  * skipProgramDay and setMaxKph bridge calls (see ProgramProgress), and each
  * program session kept in finishWorkout() and stopProgram(), with the
- * programSummary, resetProgram and restartSession calls (see ProgramHistory). Each change is marked
+ * programSummary, resetProgram and restartSession calls (see ProgramHistory),
+ * and (EV12) heart-rate control in programTick() on the strap's reading, with
+ * its snapshot fields (see ProgramEngine.heart). Each change is marked
  * "Fork (ernie/stride)".
  */
 class MainActivity : Activity() {
@@ -1235,7 +1237,9 @@ class MainActivity : Activity() {
             resetSession()
             prepareCoachForSession()
             val cap = ProgramEngine.capOf(maxKph, p.maxKph, lv.maxKph, cfg.person(walker)?.maxKph ?: 0.0)
-            prog = ProgramEngine(p.name, p.id, lv.id, week, day, steps, cap, minKph)
+            // EV12: the level's zone, against this walker's 220 minus age (0 = no age, the engine assumes 40).
+            prog = ProgramEngine(p.name, p.id, lv.id, week, day, steps, cap, minKph,
+                lv.zoneLo, lv.zoneHi, cfg.person(walker)?.maxPulse ?: 0)
             inclineAuto = true
             lastInclineMoveAt = 0L
             session = Session.ACTIVE
@@ -4411,6 +4415,14 @@ class MainActivity : Activity() {
             overCap = pe != null && pe.cap > 0.0 && targetKph > pe.cap + 0.05,
             programStopped = pe?.stoppedByHand ?: false,
             programBanner = cfg.programBannerEvery(),
+            // EV12: heart-rate control.
+            hrZoneLo = pe?.zoneLoBpm ?: 0,
+            hrZoneHi = pe?.zoneHiBpm ?: 0,
+            hrInZone = pe?.hrInZone(),
+            hrControl = pe?.hrState()?.key ?: "off",
+            hrSource = if (pe?.hrOn == true) "strap" else "none",
+            hrNote = pe?.hrNoteNow(SystemClock.elapsedRealtime())?.key ?: "",
+            hrMaxAssumed = pe?.hrMaxAssumed ?: false,
         )
     }
 
@@ -4445,6 +4457,13 @@ class MainActivity : Activity() {
                         "${"%.1f".format(e.goalKph())} km/h ${"%.1f".format(e.grade())}% (scale ${e.scalePct}%)")
             }
             ProgramEngine.Tick.SAME -> {}
+        }
+        // EV12: heart-rate control, on the strap's number only. strap.bpm() is
+        // 0 once the strap has been quiet ten seconds, and the engine gives
+        // up on the zone after thirty.
+        if (e.heart(strap.bpm(), SystemClock.elapsedRealtime())) {
+            Log.i(TAG, "program: heart ${e.hrBpm} bpm (zone ${e.zoneLoBpm}-${e.zoneHiBpm}), " +
+                    "trim ${"%.1f".format(e.trimKph)} km/h, aiming ${"%.1f".format(e.goalKph())} km/h")
         }
         // Once per boundary; the Coach voice picks this up in a later pass.
         e.takeNotice(targetKph)?.let {

@@ -51,6 +51,9 @@ data class Program(
         val grades: Map<String, Double>,
         /** 0 when the level sets no top speed of its own. */
         val maxKph: Double,
+        /** EV12: the heart-rate zone, fractions of HRmax. A level that names none gets the standard band. */
+        val zoneLo: Double = Program.DEFAULT_ZONE_LO,
+        val zoneHi: Double = Program.DEFAULT_ZONE_HI,
     )
 
     /** A speed or a grade as written: a name to look up per level, or a number. */
@@ -67,7 +70,7 @@ data class Program(
         val metres: Double,
         val pace: Ref,
         val grade: Ref,
-        /** Fraction of HRmax, or null. Stored for heart-rate control in a later pass. */
+        /** Fraction of HRmax, or null. Stored only: EV12 control uses the level's zone (owner's decision). */
         val hr: Pair<Double, Double>?,
     ) : Node()
     data class Repeat(val times: Int, val nodes: List<Node>) : Node()
@@ -130,6 +133,9 @@ data class Program(
         const val MIN_SANE_GRADE = -6.0
         const val MAX_SANE_GRADE = 15.0
         const val MAX_REPEAT = 100
+        /** EV12: the standard (beginner) band, for a level that names no zone. */
+        const val DEFAULT_ZONE_LO = 0.55
+        const val DEFAULT_ZONE_HI = 0.65
 
         private class Malformed(msg: String) : Exception(msg)
 
@@ -218,7 +224,13 @@ data class Program(
             val grades = numbers(o.optJSONObject("grades") ?: JSONObject(), "$where grades")
             val max = o.optDouble("maxKph", 0.0).let { if (it.isNaN()) 0.0 else it }
             if (max < 0.0 || max > MAX_SANE_KPH) bad("$where: maxKph $max")
-            return Level(text(o, "id"), text(o, "name"), paces, grades, max)
+            // EV12: both or neither; a zone given by halves is a typo, not a choice.
+            val hasLo = o.has("zone_lo")
+            if (hasLo != o.has("zone_hi")) bad("$where: zone_lo and zone_hi go together")
+            val lo = if (hasLo) o.optDouble("zone_lo", Double.NaN) else DEFAULT_ZONE_LO
+            val hi = if (hasLo) o.optDouble("zone_hi", Double.NaN) else DEFAULT_ZONE_HI
+            if (!(lo > 0.0 && lo < hi && hi <= 1.0)) bad("$where: zone [$lo, $hi]")
+            return Level(text(o, "id"), text(o, "name"), paces, grades, max, lo, hi)
         }
 
         private fun week(v: Any?, where: String): Week {

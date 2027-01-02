@@ -36,7 +36,7 @@ object Session {
  * One frame of everything both the HUD and Home Assistant need.
  *
  * Modified in the fork ernie/stride (Apache-2.0 §4b): (EV9) the training
- * program fields, marked "Fork (ernie/stride)".
+ * program fields, and (EV12) the heart-rate control fields, marked "Fork (ernie/stride)".
  */
 data class Snapshot(
     /**
@@ -236,6 +236,20 @@ data class Snapshot(
     val programStopped: Boolean = false,
     /** Settings `program_banner_every`. */
     val programBanner: Boolean = true,
+    // Fork (ernie/stride), EV12: heart-rate control (ProgramEngine.heart).
+    /** The level's zone in bpm, against the walker's maximum. */
+    val hrZoneLo: Int = 0,
+    val hrZoneHi: Int = 0,
+    /** Inside the zone on the last strap reading; null while control is off. */
+    val hrInZone: Boolean? = null,
+    /** "off" | "steady" | "trim" | "giveback". */
+    val hrControl: String = "off",
+    /** "strap" while a valid strap reading has come in within 30 s, else "none". */
+    val hrSource: String = "none",
+    /** "high" | "low" | "noage" for a few seconds after it happens, else empty. */
+    val hrNote: String = "",
+    /** No age on the walker: the zone is worked out from 220 minus 40. */
+    val hrMaxAssumed: Boolean = false,
 ) {
     val mode: String get() = Session.name(session)
 
@@ -367,6 +381,12 @@ data class Snapshot(
             append("\"overCap\":$overCap,")
             append("\"programStopped\":$programStopped,")
             append("\"programBanner\":$programBanner,")
+            // EV12: heart-rate control. inZone is null while control is off.
+            append("\"hrZone\":{\"lo\":$hrZoneLo,\"hi\":$hrZoneHi,\"inZone\":${hrInZone ?: "null"}},")
+            append("\"hrControl\":\"${esc(hrControl)}\",")
+            append("\"hrSource\":\"${esc(hrSource)}\",")
+            append("\"hrNote\":\"${esc(hrNote)}\",")
+            append("\"hrMaxAssumed\":$hrMaxAssumed,")
         }
         append("\"mode\":\"$mode\"")
         append("}")

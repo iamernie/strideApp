@@ -38,6 +38,9 @@
    and flow.setProgram() opening at the remembered session; the summary
    screen (each program's status and kept sessions, RESTART PROGRAM, DO THIS
    ONE AGAIN) and flow.openProgram().
+   EV12: heart-rate control in section 6f: the heart chip and the heart
+   messages in the run strip (progHeartChip, progHeartLine), read from the
+   snapshot's hrZone, hrControl, hrSource and hrNote.
    =========================================================================== */
 (function (global) {
 'use strict';
@@ -2465,20 +2468,38 @@ function progOf(raw) {
     nextIn: raw.nextIn == null ? -1 : raw.nextIn,
     notice: !!raw.notice, scalePct: raw.scalePct == null ? 100 : raw.scalePct,
     capKph: raw.capKph || 0, overCap: !!raw.overCap,
-    stopped: !!raw.programStopped, bannerEvery: raw.programBanner !== false
+    stopped: !!raw.programStopped, bannerEvery: raw.programBanner !== false,
+    /* EV12: heart-rate control. inZone is null while control is off. */
+    hrLo: (raw.hrZone && raw.hrZone.lo) || 0, hrHi: (raw.hrZone && raw.hrZone.hi) || 0,
+    hrInZone: raw.hrZone && typeof raw.hrZone.inZone === 'boolean' ? raw.hrZone.inZone : null,
+    hrControl: raw.hrControl || 'off', hrSource: raw.hrSource || 'none',
+    hrNote: raw.hrNote || ''
   };
 }
 
-/* The steps of the running session, fetched once per session for the one
-   thing the snapshot does not carry: the step's heart-rate range. */
-var progStepsKey = '', progStepsNow = [];
-function progStepAt(p) {
-  var key = [p.id, p.level, p.week, p.day].join('|');
-  if (key !== progStepsKey) {
-    progStepsKey = key;
-    progStepsNow = progSession({ id: p.id, level: p.level, week: p.week, day: p.day });
-  }
-  return progStepsNow[p.step - 1] || null;
+/* EV12: what the engine takes off or gives back in one look, km/h (ProgramEngine.HR_STEP_KPH). */
+var PROG_HR_STEP_KPH = 0.2;
+
+/**
+ * The heart chip: {text, tone}. Tones are the page's chip colours: `ease`
+ * (coral, trimming), `give` (ocean, giving back), `in` (sea, in the zone),
+ * `out` (outside the zone with nothing to change: a held step, or low with
+ * nothing to give back) and `off` (no strap, the program follows its steps).
+ */
+function progHeartChip(p) {
+  if (p.hrSource !== 'strap' || p.hrControl === 'off') return { text: 'no strap: zone off', tone: 'off' };
+  if (p.hrControl === 'trim') return { text: 'easing', tone: 'ease' };
+  if (p.hrControl === 'giveback') return { text: 'giving back', tone: 'give' };
+  return p.hrInZone ? { text: 'in zone', tone: 'in' } : { text: 'out of zone', tone: 'out' };
+}
+
+/** The heart message for the notice line, in the walker's unit, or ''. */
+function progHeartLine(p) {
+  var by = spd(PROG_HR_STEP_KPH) + ' ' + spdUnit();
+  return p.hrNote === 'high' ? 'Heart high: easing ' + by
+    : p.hrNote === 'low' ? 'Heart low: giving back ' + by
+    : p.hrNote === 'noage' ? 'No age set: the zone uses 220 minus 40'
+    : '';
 }
 
 /**
@@ -2487,20 +2508,28 @@ function progStepAt(p) {
  *   title   "Work · 1:45 left"
  *   meta    "Hill walk · 3 of 12"
  *   max     "MAX 6 km/h", or ""; `over` when the belt is above it
- *   next    "NEXT Rest 5 km/h · 0.0% in 0:12" while `notice`, else the plan now
+ *   next    "NEXT Rest 5 km/h · 0.0% in 0:12" while `notice`; EV12: else a
+ *           heart message ("Heart high: easing 0.2 km/h") for a few seconds,
+ *           also with `notice`; else the plan now, with the level's zone
  *   chip    "90%" below 100, with RESUME PLAN offered (`resume`)
  *   note    "program stopped" and "above the cap" lines, or ""
+ *   heart   EV12: the heart chip, {text, tone} (progHeartChip)
+ * EV12: the step's own hr range is no longer looked up for the plan line;
+ * the zone held is the level's, and the snapshot carries it.
  */
 function progStrip(s) {
   var p = s && s.program;
   if (!p || !progHere()) return null;
   var u = ' ' + spdUnit();
   var left = p.leftIsDistance ? progDist(p.left) : mmss(p.left);
-  var st = progStepAt(p);
-  var hr = st ? progHr(st.hrLo, st.hrHi) : '';
-  var next = !p.nextKind ? 'Last step, then the belt eases to a stop'
-    : p.notice ? 'NEXT ' + p.nextLabel + ' ' + spd(p.nextKph) + u + ' · ' + p.nextGrade.toFixed(1) + '%' +
+  /* EV12: the zone that is held is the level's, in bpm, not a step's range. */
+  var hr = p.hrLo > 0 && p.hrHi > 0 ? 'zone ' + p.hrLo + '-' + p.hrHi + ' bpm' : '';
+  /* The step notice outranks a heart message: a change of step is the bigger news. */
+  var heart = p.notice ? '' : progHeartLine(p);
+  var next = p.notice && p.nextKind ? 'NEXT ' + p.nextLabel + ' ' + spd(p.nextKph) + u + ' · ' + p.nextGrade.toFixed(1) + '%' +
                  (p.nextIn >= 0 ? ' in ' + mmss(p.nextIn) : '')
+    : heart ? heart
+    : !p.nextKind ? 'Last step, then the belt eases to a stop'
     : 'Plan ' + spd(p.kph) + u + ' · ' + p.grade.toFixed(1) + '%' + (hr ? ' · ' + hr : '') +
       ' · then ' + p.nextLabel;
   var note = p.stopped ? 'Program stopped. RESUME PLAN starts the belt again.'
@@ -2510,9 +2539,10 @@ function progStrip(s) {
     meta: p.name + ' · ' + p.step + ' of ' + p.steps,
     badge: 'WEEK ' + p.week + ' · DAY ' + p.day,
     max: p.capKph > 0 ? 'MAX ' + spd(p.capKph) + u : '', over: p.overCap,
-    next: next, notice: p.notice,
+    next: next, notice: (p.notice && !!p.nextKind) || !!heart,
     chip: p.scalePct < 100 ? p.scalePct + '%' : '', resume: p.scalePct < 100 || p.stopped,
-    note: note, bannerEvery: p.bannerEvery
+    note: note, bannerEvery: p.bannerEvery,
+    heart: progHeartChip(p)   // EV12
   };
 }
 
@@ -2947,6 +2977,9 @@ global.STRIDE = {
   progRestart: progRestart,
   progRunText: progRunText,
   progWeekBar: progWeekBar,
+  // Fork (ernie/stride), EV12: heart-rate control, Clay only (section 6f)
+  progHeartChip: progHeartChip,
+  progHeartLine: progHeartLine,
   durationLabel: durationLabel,
   fanName: fanName,
   fanLabel: fanLabel,

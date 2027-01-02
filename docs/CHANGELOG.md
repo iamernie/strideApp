@@ -2,6 +2,18 @@
 
 The fork's own record. Every build that reaches the treadmill gets an entry here, in the same commit that bumps `strideEvVersion` in `console/stride/gradle.properties`. Upstream's own releases stay in `RELEASE_NOTES.md`; this file lists only what the fork adds or changes on top of them. Scheme: the upstream version, then `-EV<n>`; `n` goes up by one per console build.
 
+## 1.0.3-EV12 (2027-01-01)
+
+Base: upstream 1.0.3 (keranm/strideApp) plus the FitPro 2 cold-start fix. On top of EV11; the program screens are still on the Clay interface only.
+
+### Added
+- Heart-rate control in programs, with a heart strap only (the grips are ignored for it). Every 15 seconds, on a good reading: above the zone the program eases 0.2 km/h, below it gives 0.2 km/h back. A give-back never goes above the step's speed times the walker's percent, and an ease never goes under half the step's speed. The belt still moves at the gentle ramp speeds.
+- The easing is separate from the walker's own percent: the percent shown stays the walker's, RESUME PLAN leaves the easing in place, and each new step starts again at its own speed. A speed-up by hand while easing keeps the percent and the next ease carries on from the new speed.
+- No good strap reading for 30 seconds turns the zone off, and the program follows its steps as before.
+- Zones by level, as a share of 220 minus age (`zone_lo`, `zone_hi` on each level in the program file; a level without them gets 55 to 65 %). A walker with no age is worked out as 40, and the strip says so once.
+- Clay: a heart chip in the program strip ("in zone", "easing", "giving back", "out of zone", "no strap: zone off"), the heart messages on the notice line ("Heart high: easing 0.2 km/h", "Heart low: giving back 0.2 km/h", in the walker's unit), and the level's zone in bpm on the plan line.
+- Clay: one line on the start screen's warning card: "With a heart strap the program holds your pace in a zone for your level; without one it follows the steps."
+
 ## 1.0.3-EV11 (2027-01-01)
 
 - Clay: My progress drew no rows (its renderer shared a name with the workout summary's); fixed, and an empty state shows when nothing is stored.

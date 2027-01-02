@@ -1,9 +1,9 @@
 [
 {"id":"c25k","name":"Couch to 5K","version":1,"maxKph":10.0,"hrFloorPace":"walk",
  "levels":[
-  {"id":"beginner","name":"Beginner","paces":{"walk":5.0,"jog":7.5},"grades":{"flat":0},"maxKph":8.0},
-  {"id":"intermediate","name":"Intermediate","paces":{"walk":5.5,"jog":8.5},"grades":{"flat":1},"maxKph":9.0},
-  {"id":"advanced","name":"Advanced","paces":{"walk":6.0,"jog":9.5},"grades":{"flat":1},"maxKph":10.0}],
+  {"id":"beginner","name":"Beginner","paces":{"walk":5.0,"jog":7.5},"grades":{"flat":0},"maxKph":8.0,"zone_lo":0.55,"zone_hi":0.65},
+  {"id":"intermediate","name":"Intermediate","paces":{"walk":5.5,"jog":8.5},"grades":{"flat":1},"maxKph":9.0,"zone_lo":0.60,"zone_hi":0.75},
+  {"id":"advanced","name":"Advanced","paces":{"walk":6.0,"jog":9.5},"grades":{"flat":1},"maxKph":10.0,"zone_lo":0.70,"zone_hi":0.85}],
  "wrap":{"before":[["warmup",300,"walk","flat"]],"after":[["cooldown",300,"walk","flat"]]},
  "weeks":[
   {"week":1,"days":3,"steps":[{"repeat":8,"steps":[["work",60,"jog","flat"],["rest",90,"walk","flat"]]}]},
@@ -24,7 +24,7 @@
 
 {"id":"10k","name":"10K builder","version":1,"maxKph":12.0,"hrFloorPace":"walk",
  "levels":[
-  {"id":"standard","name":"Standard","paces":{"walk":6.0,"easy":8.5,"tempo":10.0,"fast":11.5},"grades":{"flat":1},"maxKph":12.0}],
+  {"id":"standard","name":"Standard","paces":{"walk":6.0,"easy":8.5,"tempo":10.0,"fast":11.5},"grades":{"flat":1},"maxKph":12.0,"zone_lo":0.55,"zone_hi":0.65}],
  "wrap":{"before":[["warmup",300,"walk","flat"]],"after":[["cooldown",300,"walk","flat"]]},
  "weeks":[
   {"week":1,"sessions":[
@@ -62,9 +62,9 @@
 
 {"id":"hills","name":"Hill walk","version":1,"maxKph":7.0,"hrFloorPace":"easy",
  "levels":[
-  {"id":"beginner","name":"Beginner","paces":{"easy":4.8,"walk":5.0},"grades":{"flat":0,"low":3,"high":6},"maxKph":6.0},
-  {"id":"intermediate","name":"Intermediate","paces":{"easy":5.0,"walk":5.5},"grades":{"flat":1,"low":5,"high":8},"maxKph":6.5},
-  {"id":"advanced","name":"Advanced","paces":{"easy":5.5,"walk":6.0},"grades":{"flat":1,"low":7,"high":11},"maxKph":7.0}],
+  {"id":"beginner","name":"Beginner","paces":{"easy":4.8,"walk":5.0},"grades":{"flat":0,"low":3,"high":6},"maxKph":6.0,"zone_lo":0.58,"zone_hi":0.65},
+  {"id":"intermediate","name":"Intermediate","paces":{"easy":5.0,"walk":5.5},"grades":{"flat":1,"low":5,"high":8},"maxKph":6.5,"zone_lo":0.65,"zone_hi":0.75},
+  {"id":"advanced","name":"Advanced","paces":{"easy":5.5,"walk":6.0},"grades":{"flat":1,"low":7,"high":11},"maxKph":7.0,"zone_lo":0.75,"zone_hi":0.85}],
  "wrap":{"before":[["warmup",300,"easy","flat"]],"after":[["cooldown",300,"easy","flat"]]},
  "weeks":[
   {"week":1,"days":3,"steps":[{"repeat":5,"steps":[["work",120,"walk","low"],["rest",120,"walk","flat"]]}]},
@@ -79,15 +79,15 @@
 
 {"id":"steady30","name":"Steady 30","version":1,"maxKph":7.0,"hrFloorPace":"easy",
  "levels":[
-  {"id":"easy","name":"Easy","paces":{"easy":4.8,"walk":5.0},"grades":{"flat":1},"maxKph":6.0},
-  {"id":"brisk","name":"Brisk","paces":{"easy":5.0,"walk":5.8},"grades":{"flat":1},"maxKph":6.5},
-  {"id":"strong","name":"Strong","paces":{"easy":5.5,"walk":6.5},"grades":{"flat":1},"maxKph":7.0}],
+  {"id":"easy","name":"Easy","paces":{"easy":4.8,"walk":5.0},"grades":{"flat":1},"maxKph":6.0,"zone_lo":0.55,"zone_hi":0.65},
+  {"id":"brisk","name":"Brisk","paces":{"easy":5.0,"walk":5.8},"grades":{"flat":1},"maxKph":6.5,"zone_lo":0.60,"zone_hi":0.75},
+  {"id":"strong","name":"Strong","paces":{"easy":5.5,"walk":6.5},"grades":{"flat":1},"maxKph":7.0,"zone_lo":0.70,"zone_hi":0.85}],
  "weeks":[
   {"week":1,"days":7,"steps":[["warmup",180,"easy","flat"],["work",1440,"walk","flat",[0.60,0.75]],["cooldown",180,"easy","flat"]]}]},
 
 {"id":"firststeps","name":"First steps","version":1,"maxKph":6.0,"hrFloorPace":"easy",
  "levels":[
-  {"id":"standard","name":"Standard","paces":{"easy":4.8,"walk":5.2,"brisk":5.5},"grades":{"flat":0,"low":1,"up":2},"maxKph":6.0}],
+  {"id":"standard","name":"Standard","paces":{"easy":4.8,"walk":5.2,"brisk":5.5},"grades":{"flat":0,"low":1,"up":2},"maxKph":6.0,"zone_lo":0.55,"zone_hi":0.65}],
  "wrap":{"before":[["warmup",180,"easy","flat"]],"after":[["cooldown",180,"easy","flat"]]},
  "weeks":[
   {"week":1,"days":3,"steps":[["work",540,"walk","flat"]]},
@@ -97,8 +97,8 @@
 
 {"id":"speedwalk","name":"Speed walk","version":1,"maxKph":8.0,"hrFloorPace":"easy",
  "levels":[
-  {"id":"intermediate","name":"Intermediate","paces":{"easy":5.0,"brisk":6.5},"grades":{"flat":1},"maxKph":7.0},
-  {"id":"advanced","name":"Advanced","paces":{"easy":5.0,"brisk":7.2},"grades":{"flat":1},"maxKph":7.8}],
+  {"id":"intermediate","name":"Intermediate","paces":{"easy":5.0,"brisk":6.5},"grades":{"flat":1},"maxKph":7.0,"zone_lo":0.65,"zone_hi":0.75},
+  {"id":"advanced","name":"Advanced","paces":{"easy":5.0,"brisk":7.2},"grades":{"flat":1},"maxKph":7.8,"zone_lo":0.75,"zone_hi":0.85}],
  "wrap":{"before":[["warmup",300,"easy","flat"]],"after":[["cooldown",300,"easy","flat"]]},
  "weeks":[
   {"week":1,"days":3,"steps":[{"repeat":6,"steps":[["work",120,"brisk","flat"],["rest",120,"easy","flat"]]}]},
