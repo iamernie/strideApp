@@ -2,6 +2,23 @@
 
 The fork's own record. Every build that reaches the treadmill gets an entry here, in the same commit that bumps `strideEvVersion` in `console/stride/gradle.properties`. Upstream's own releases stay in `RELEASE_NOTES.md`; this file lists only what the fork adds or changes on top of them. Scheme: the upstream version, then `-EV<n>`; `n` goes up by one per console build.
 
+## 1.0.3-EV14 (2027-01-02)
+
+Base: upstream 1.0.3 (keranm/strideApp) plus the FitPro 2 cold-start fix. On top of EV13. Owner: "I just really like the map for routes", and "store them in like github and have search/selector. The person enters the name of a route or sees all of the submitted ones and then it downloads to the console." The map and the height strip come in the next build; this one brings the files in and keeps their shape.
+
+### Added
+- Routes from GPX files, read on the console (`Gpx.kt`): the track points in file order (several track segments joined, waypoints left out), the distance along the track, thinned to about one point every 10 m and never more than 3000, and the heights by distance. The hills are worked out from the heights in chunks of about 100 m, each rounded to the nearest half percent and held at -3 % going down; chunks of the same grade are joined. A file without heights is flat. A file with fewer than two points, under 200 m of movement, or over 5 MB is refused with a plain message.
+- Loops: a GPX whose last point is within 150 m of its first is walked once, one lap, and never turned round; its distance is one lap. Open GPX routes turn round as before when the loop mark is on, and their shape and heights turn round with the hills.
+- The route library: an index file and GPX files beside it on a web server. Settings, My routes, Route library holds the address of the index (`route_library_url`, default `http://10.10.20.117:3200/ernie/stride-routes/raw/branch/main/index.json`). The console only ever downloads files from the index's own address. The last index that answered is kept, and shown marked as old when the network is down.
+- BROWSE on the route picker, on all seven interfaces, in each one's own keys and colours: the library's routes as cards (name, area, distance in the walker's unit, climb, description), a filter box on the on-screen keyboard that narrows the list on every key (by name or area), GET on a card, ON CONSOLE on a route that is already here, MORE when there are over six, BACK. With no routes on the console yet, the picker opens the library by itself.
+- The errors it can show: no network, route not found, file too large, not a usable GPX, and a damaged index.
+- The owner's library opens with one route, kept in the library and not in this build: "Toronto Marathon 10K", Toronto, Canada, "The 2027 race course at Exhibition Place: one flat loop of 10.1 km."
+- A pretend library on the desktop preview (`?library=off` tries it with no network).
+
+### Changed
+- A route from a GPX file is kept in a file of its own with its shape, heights, source file and time added, and survives a restart; REMOVE deletes it.
+- The route list the pages get says `hasShape` for each route, and leaves the shape itself out.
+
 ## 1.0.3-EV13 (2027-01-01)
 
 Base: upstream 1.0.3 (keranm/strideApp) plus the FitPro 2 cold-start fix. On top of EV12. Owner: "It should be for all themes and everyone should have their own information. The exception is guests."

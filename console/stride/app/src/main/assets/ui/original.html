@@ -7,7 +7,8 @@
      EV7: the SPEED and INCLINE readouts open the quick pick (stride-core.js §6e).
      EV13: training programs (stride-core.js §6f, §6g): the Programs card on
      step 2, steps 4 to 6 (the list, one session, My progress) with their keys,
-     and the run strip in the hero's place. -->
+     and the run strip in the hero's place.
+     EV14: the route library's colours (the screen itself is stride-core.js §6h). -->
 
 <head>
 <meta charset="utf-8">
@@ -573,6 +574,25 @@ button.pulse{animation:pulse .9s ease-out 2}
 .hchip.off{color:var(--ink-faint)}
 #progResume{display:inline-block;flex:none;max-width:none;width:300px;height:64px;margin:26px auto 0;font-size:17px;letter-spacing:.1em;border-color:var(--accent);color:var(--accent)}
 #progChip{display:inline-block;height:28px;line-height:26px;padding:0 10px;margin-right:12px;border-radius:14px;background:var(--accent-warm);color:var(--bg-0);font-size:15px}
+
+/* ---- the route library (Fork (ernie/stride), EV14) ----------------------------
+   Made by stride-core §6h. Deep navy with the glow of the setup screens, the
+   cards are this page's plan cards and the keys its own BACK; cyan for what is
+   already on the console. */
+#libScreen{background:radial-gradient(ellipse 900px 520px at 50% 44%,rgba(28,58,140,.55) 0%,rgba(10,21,51,.25) 45%,transparent 72%),var(--bg-0);color:var(--ink)}
+#libHead{font-weight:200;letter-spacing:.02em}
+#libSub{color:var(--ink-dim);opacity:1}
+#libFilter{border:2px solid var(--track-line);border-radius:14px;background:rgba(5,11,31,.8);color:var(--ink);font-weight:300}
+#libFilter::placeholder{color:var(--ink-faint)}
+#libSays{color:var(--accent)}
+#libSays.warn{color:var(--alert)}
+#libScreen .libcard{border-radius:16px}
+#libScreen .libcard .nm{font-weight:300;letter-spacing:.04em}
+#libScreen .libcard .ar,#libScreen .libcard .dc{color:var(--ink-faint);opacity:1}
+#libScreen .libcard .ds{color:var(--accent-warm)}
+#libScreen .libcard .get{font-size:14px;letter-spacing:.14em}
+#libScreen .libcard .get.on{opacity:1;color:var(--accent);border-color:var(--accent);background:rgba(57,224,255,.16)}
+#libEmpty{color:var(--ink-dim);opacity:1}
 </style>
 </head>
 <body>

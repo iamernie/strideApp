@@ -6,7 +6,8 @@
      EV7: the SPEED and INCLINE readouts open the quick pick (stride-core.js §6e).
      EV13: training programs (stride-core.js §6f, §6g): the Programs card, the
      list, one session and My progress steps with their keys, and the run strip
-     as a fourth hero. -->
+     as a fourth hero.
+     EV14: the route library's colours (the screen itself is stride-core.js §6h). -->
 
 <head>
 <meta charset="utf-8">
@@ -532,6 +533,23 @@ button{font-family:inherit;color:inherit;background:none;border:none;
   font-size:16px;letter-spacing:.2em;color:var(--accent)}
 #progResume.down{background:#241c14}
 #progChip{display:inline-block;height:26px;line-height:26px;padding:0 10px;margin-right:12px;border-radius:13px;background:var(--accent);color:#140c05;font-size:14px;letter-spacing:.04em}
+
+/* ---- the route library (Fork (ernie/stride), EV14) ----------------------------
+   Made by stride-core §6h. Hairline boxes on the dark like the rest of setup,
+   this page's BACK for the keys; amber for what is already on the console. */
+#libScreen{background:var(--bg);color:var(--ink)}
+#libHead{font-weight:200;letter-spacing:.01em}
+#libSub{color:var(--dim);opacity:1}
+#libFilter{border:1px solid var(--line);border-radius:3px;background:var(--panel);color:var(--ink);font-weight:300}
+#libFilter::placeholder{color:var(--faint)}
+#libSays{color:var(--accent)}
+#libSays.warn{color:var(--alert)}
+#libScreen .libcard .nm{font-weight:300}
+#libScreen .libcard .ar,#libScreen .libcard .dc{color:var(--dim);opacity:1}
+#libScreen .libcard .ds{color:var(--accent)}
+#libScreen .libcard .get{font-size:15px;letter-spacing:.16em}
+#libScreen .libcard .get.on{opacity:1;border-color:var(--accent);color:var(--accent);background:#191410}
+#libEmpty{color:var(--dim);opacity:1}
 </style>
 </head>
 <body>

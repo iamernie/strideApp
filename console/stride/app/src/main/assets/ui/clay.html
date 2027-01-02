@@ -9,7 +9,8 @@
      and start screen with the warning, the run strip in #seg, and RESUME PLAN.
      EV10: each walker's place in a program, SKIP THIS DAY, and My progress
      (RESTART PROGRAM, DO THIS ONE AGAIN, the last sessions' numbers).
-     EV12: the heart chip in the run strip, and the strap line on the warning card. -->
+     EV12: the heart chip in the run strip, and the strap line on the warning card.
+     EV14: the route library's colours (the screen itself is stride-core.js §6h). -->
 
 <head>
 <meta charset="utf-8">
@@ -358,6 +359,27 @@ button{font-family:inherit;font-weight:700;color:inherit;background:none;border:
 .sleep img{position:absolute;left:590px;top:170px;width:100px;opacity:.16}
 .sleep .t{position:absolute;left:0;top:310px;width:1280px;text-align:center;font-size:112px;color:#1c3240}
 .sleep .w{position:absolute;left:0;top:462px;width:1280px;text-align:center;font-size:19px;color:#1a2b36}
+
+/* ---- the route library (Fork (ernie/stride), EV14) ----------------------------
+   Made by stride-core §6h. The paper ground, the cards are this page's clay
+   slabs and the keys its own BACK; sea green for what is already on the
+   console. The slab pictures carry their own shadow, so the words keep
+   further in from the edge than on the other themes. */
+#libScreen{background:var(--paper);color:var(--ink)}
+#libHead{letter-spacing:-.01em}
+#libSub{color:var(--dim);opacity:1}
+#libFilter{border:2px solid var(--line);border-radius:22px;background:var(--card);color:var(--ink);font-weight:700}
+#libFilter::placeholder{color:var(--dim)}
+#libSays{color:var(--ocean)}
+#libSays.warn{color:var(--coral)}
+#libScreen .libcard .nm,#libScreen .libcard .ar,#libScreen .libcard .ds{left:30px;right:28px}
+#libScreen .libcard .nm{top:24px}
+#libScreen .libcard .ar{top:58px;color:var(--dim);opacity:1}
+#libScreen .libcard .ds{top:84px;color:var(--ocean)}
+#libScreen .libcard .dc{left:30px;top:112px;color:var(--dim);opacity:1}
+#libScreen .libcard .get{right:22px;bottom:22px;font-size:17px}
+#libScreen .libcard .get.on{opacity:1;background-image:url(clay/slab-sea.webp);color:var(--light)}
+#libEmpty{color:var(--dim);opacity:1}
 </style>
 </head>
 <body class="setup">

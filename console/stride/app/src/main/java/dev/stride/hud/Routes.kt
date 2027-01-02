@@ -24,6 +24,11 @@ import java.io.File
  * There is no GPS here and never will be. What arrives is a gradient profile:
  * `[startM, endM, incline]` triples against distance travelled. The phone
  * discards the track before sending — see `iOS.md`.
+ *
+ * Modified in the fork ernie/stride (Apache-2.0 §4b), EV14: routes read from
+ * GPX files through the route library ([Gpx], [Library]) keep their track, a
+ * shape and heights, in a folder of their own, and the list handed to the
+ * pages says `hasShape` per route. The rest is as upstream.
  */
 class Routes(context: Context) {
 
@@ -61,7 +66,28 @@ class Routes(context: Context) {
     @Volatile
     private var hidden: Set<String> = emptySet()
 
+    /**
+     * Fork (ernie/stride), EV14: routes read from GPX files (the route
+     * library), one JSON file each under this folder, newest first in memory.
+     * One file per route because each carries its shape, up to 3000 points,
+     * and rewriting every route to add one would be a lot of writing for a
+     * flash chip. See [Gpx.routeJson] for what each file holds.
+     */
+    private val gpxDir = File(context.filesDir, "gpx-routes")
+
+    @Volatile
+    private var gpx: List<JSONObject> = emptyList()
+
     init {
+        gpx = try {
+            (gpxDir.listFiles { f -> f.name.endsWith(".json") } ?: emptyArray())
+                .mapNotNull { f -> try { JSONObject(f.readText()) } catch (e: Exception) { Log.w(TAG, "skipping ${f.name} (${e.message})"); null } }
+                .filter { it.optString("id").isNotBlank() }
+                .sortedByDescending { it.optLong("added", 0L) }
+        } catch (e: Exception) {
+            Log.w(TAG, "gpx routes unreadable (${e.message})")
+            emptyList()
+        }
         web = try {
             if (webFile.exists()) JSONArray(webFile.readText()) else JSONArray()
         } catch (e: Exception) {
@@ -131,9 +157,43 @@ class Routes(context: Context) {
         Log.i(TAG, "added ${route.optString("id")}")
     }
 
+    /** EV14: the file name for a GPX route's id; ids are checked on the way in, this is belt and braces. */
+    private fun gpxFile(id: String) = File(gpxDir, id.replace(Regex("[^A-Za-z0-9_-]"), "_") + ".json")
+
+    /**
+     * EV14: a route read from a GPX file (see [Gpx.routeJson]). Getting the same
+     * one again replaces it and puts it first. Written before it is listed, so
+     * a route that shows is a route that survives a restart.
+     */
+    @Synchronized
+    fun addGpx(route: JSONObject) {
+        val id = route.optString("id")
+        if (id.isBlank()) return
+        try {
+            gpxDir.mkdirs()
+            gpxFile(id).writeText(route.toString())
+        } catch (e: Exception) {
+            Log.w(TAG, "cannot write gpx route $id (${e.message})")
+            throw e
+        }
+        gpx = listOf(route) + gpx.filter { it.optString("id") != id }
+        Log.i(TAG, "added gpx route $id")
+    }
+
+    /** EV14: the library ids already on this treadmill, for ON CONSOLE. */
+    fun libraryIds(): Set<String> =
+        gpx.mapNotNullTo(HashSet()) { it.optString("library_id").takeIf { s -> s.isNotBlank() } }
+
     /** Take a route off this treadmill, wherever it came from. */
     @Synchronized
     fun remove(id: String) {
+        // EV14: a GPX route is this console's own, so it is deleted, not hidden.
+        if (gpx.any { it.optString("id") == id }) {
+            gpx = gpx.filter { it.optString("id") != id }
+            gpxFile(id).delete()
+            Log.i(TAG, "removed $id")
+            return
+        }
         val next = JSONArray()
         for (i in 0 until web.length()) web.optJSONObject(i)?.let { if (it.optString("id") != id) next.put(it) }
         if (next.length() < web.length()) {
@@ -162,6 +222,7 @@ class Routes(context: Context) {
     private fun merged(): JSONArray {
         val out = JSONArray()
         for (i in 0 until web.length()) web.optJSONObject(i)?.let { out.put(it) }
+        gpx.forEach { out.put(it) }   // Fork (ernie/stride), EV14
         val rest = synced()
         for (i in 0 until rest.length()) {
             val o = rest.optJSONObject(i) ?: continue
@@ -213,8 +274,42 @@ class Routes(context: Context) {
         }
     }
 
-    /** The array as it will be handed to the UI. */
-    fun json(): String = merged().toString()
+    /**
+     * The array as it will be handed to the UI.
+     *
+     * Fork (ernie/stride), EV14: without the shape and the heights, which are
+     * thousands of numbers a route and the pages ask for this list every second
+     * or so while Settings is open; `hasShape` says whether there is one.
+     */
+    fun json(): String {
+        val all = merged()
+        val out = JSONArray()
+        for (i in 0 until all.length()) {
+            val o = all.optJSONObject(i) ?: continue
+            out.put(listItem(o))
+        }
+        return out.toString()
+    }
+
+    /** EV14: one route as the list sees it. */
+    fun listItem(o: JSONObject): JSONObject {
+        val has = (o.optJSONArray("shape")?.length() ?: 0) >= 2
+        if (!has && !o.has("elevation")) return JSONObject(o.toString()).put("hasShape", false)
+        val copy = JSONObject(o.toString())
+        copy.remove("shape")
+        copy.remove("elevation")
+        return copy.put("hasShape", has)
+    }
+
+    /** EV14: one route by id as the list sees it, or null. */
+    fun listItem(id: String): JSONObject? {
+        val all = merged()
+        for (i in 0 until all.length()) {
+            val o = all.optJSONObject(i) ?: continue
+            if (o.optString("id") == id) return listItem(o)
+        }
+        return null
+    }
 
     fun count(): Int = merged().length()
 
@@ -231,20 +326,7 @@ class Routes(context: Context) {
             for (i in 0 until arr.length()) {
                 val o = arr.getJSONObject(i)
                 if (o.optString("id") != id) continue
-                val segs = o.optJSONArray("segments") ?: return null
-                val out = ArrayList<Route.Segment>(segs.length())
-                for (j in 0 until segs.length()) {
-                    val t = segs.optJSONArray(j) ?: continue
-                    if (t.length() < 3) continue
-                    out.add(Route.Segment(t.getDouble(0), t.getDouble(1),
-                                          t.getDouble(2)))
-                }
-                if (out.isEmpty()) return null
-                return Route(id = id,
-                             name = o.optString("name", "Route"),
-                             distanceM = o.optDouble("distance_m", out.last().endM),
-                             climbM = o.optDouble("climb_m", 0.0),
-                             segments = out)
+                return Route.fromJson(o)?.copy(id = id)
             }
         } catch (e: Exception) {
             Log.w(TAG, "cannot read route $id (${e.message})")
@@ -273,8 +355,25 @@ data class Route(
     val distanceM: Double,
     val climbM: Double,
     val segments: List<Segment>,
+    /**
+     * Fork (ernie/stride), EV14: the track, for a route read from a GPX file
+     * (see [Gpx]); null for the slopes-only routes from Home Assistant, the
+     * phone and the code service, which never had one.
+     */
+    val shape: List<ShapePoint>? = null,
+    /** EV14: heights by distance, for the strip to come; null or empty without heights. */
+    val elevation: List<ElePoint>? = null,
+    /**
+     * EV14: a GPX whose last point is within [Gpx.LOOP_M] of its first. Walked
+     * once, one lap, and never turned round: see [outAndBack].
+     */
+    val loop: Boolean = false,
 ) {
     data class Segment(val startM: Double, val endM: Double, val incline: Double)
+    /** EV14: one kept point of the track, with its metres along it. */
+    data class ShapePoint(val lat: Double, val lon: Double, val m: Double)
+    /** EV14: the height at a distance along the track. */
+    data class ElePoint(val m: Double, val ele: Double)
 
     /**
      * The same route walked out and then walked home.
@@ -305,8 +404,15 @@ data class Route(
      *
      * Per walk, never stored: the loop button on the picker chooses it for this
      * session and the cached route is untouched.
+     *
+     * Fork (ernie/stride), EV14: the shape and the heights of a GPX route turn
+     * round the same way, metre for metre, so a dot on a map walks out and
+     * back with the hills. A loop is not turned round at all: it already ends
+     * where it began, and walking it backwards would be a different course
+     * from the one the file is for. It comes back unchanged.
      */
     fun outAndBack(): Route {
+        if (loop) return this
         val total = distanceM
         val back = segments.asReversed().map {
             Segment(startM = total + (total - it.endM),
@@ -314,10 +420,15 @@ data class Route(
                     incline = -it.incline)
         }
         val ascent = segments.sumOf { Math.abs(it.incline) / 100.0 * (it.endM - it.startM) }
+        // The turning point is already the last point out; it is not walked twice.
+        val shapeBack = shape?.asReversed()?.drop(1)?.map { ShapePoint(it.lat, it.lon, total + (total - it.m)) }
+        val eleBack = elevation?.asReversed()?.drop(1)?.map { ElePoint(total + (total - it.m), it.ele) }
         return copy(name = "$name, there and back",
                     distanceM = total * 2,
                     climbM = ascent,
-                    segments = segments + back)
+                    segments = segments + back,
+                    shape = shapeBack?.let { shape!! + it },
+                    elevation = eleBack?.let { elevation!! + it })
     }
 
     /** The incline at a given distance into the walk. */
@@ -330,4 +441,41 @@ data class Route(
     /** How far through, 0..1. Used for the progress the HUD already shows. */
     fun progressAt(metres: Double): Double =
         if (distanceM <= 0) 0.0 else (metres / distanceM).coerceIn(0.0, 1.0)
+
+    companion object {
+        /**
+         * A route as it is kept on disk, or null. One reader for every source:
+         * `shape`, `elevation` and `loop` are simply absent from the routes
+         * that never had them. No logging here, so a unit test can call it.
+         */
+        fun fromJson(o: JSONObject): Route? {
+            val segs = o.optJSONArray("segments") ?: return null
+            val out = ArrayList<Segment>(segs.length())
+            for (j in 0 until segs.length()) {
+                val t = segs.optJSONArray(j) ?: continue
+                if (t.length() < 3) continue
+                out.add(Segment(t.getDouble(0), t.getDouble(1), t.getDouble(2)))
+            }
+            if (out.isEmpty()) return null
+            val shape = o.optJSONArray("shape")?.let { a ->
+                (0 until a.length()).mapNotNull { i ->
+                    a.optJSONArray(i)?.takeIf { it.length() >= 3 }?.let { ShapePoint(it.getDouble(0), it.getDouble(1), it.getDouble(2)) }
+                }
+            }?.takeIf { it.size >= 2 }
+            val ele = o.optJSONArray("elevation")?.let { a ->
+                (0 until a.length()).mapNotNull { i ->
+                    a.optJSONArray(i)?.takeIf { it.length() >= 2 }?.let { ElePoint(it.getDouble(0), it.getDouble(1)) }
+                }
+            }
+            return Route(id = o.optString("id"),
+                         name = o.optString("name", "Route"),
+                         distanceM = o.optDouble("distance_m", out.last().endM),
+                         climbM = o.optDouble("climb_m", 0.0),
+                         segments = out,
+                         shape = shape,
+                         elevation = if (shape == null) null else ele,
+                         // Only a GPX route can be a loop; a slopes-only route keeps its mirror.
+                         loop = shape != null && o.optBoolean("loop", false))
+        }
+    }
 }

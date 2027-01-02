@@ -45,6 +45,10 @@
    section 6g, progScreens(), the program screens for Original, Ember,
    Cluster, Daylight, Pacer and Vista by one id and class contract; the
    desktop stub's demo program shows on all of them.
+   EV14: section 6h, the route library: BROWSE on the route picker (a third
+   key in routeBar), the library screen with its filter, GET and ON CONSOLE,
+   by the contract written there; a GPX loop is never turned round
+   (flow.toggleLoop); and a pretend library in the desktop stub.
    =========================================================================== */
 (function (global) {
 'use strict';
@@ -930,7 +934,10 @@ function flow(onStep) {
     /** Tapping the loop mark picks that route as well as looping it, the way
      *  repeat on a music player applies to the thing you are playing. */
     toggleLoop: function (id) {
-      f.loop = id === f.route ? !f.loop : true;
+      /* Fork (ernie/stride), EV14: a GPX loop already ends where it began, so
+         the mark only picks it; Kotlin would not turn it round either. */
+      var r = f.routes().filter(function (x) { return x.id === id; })[0];
+      f.loop = r && r.loop ? false : id === f.route ? !f.loop : true;
       f.route = id;
       return f;
     },
@@ -1056,13 +1063,14 @@ function routeBar(on, render, clear) {
   if (!bar) {
     if (!on) return;
     bar = { on: false };
-    ['more', 'edit'].forEach(function (k) {
+    ['more', 'browse', 'edit'].forEach(function (k) {   // Fork (ernie/stride), EV14: browse
       var b = back.cloneNode(true);
       b.id = 'route-' + k;
       back.parentNode.insertBefore(b, back.nextSibling);
       bar[k] = b;
     });
     tap(bar.edit, manageRoutes);
+    tap(bar.browse, openLibrary);   // Fork (ernie/stride), EV14: see section 6h
     tap(bar.more, function () { pageNo++; bar.clear(); bar.render(); });
     document.addEventListener('stride-settings-closed', function () {
       if (!bar.on) return;
@@ -1080,21 +1088,28 @@ function routeBar(on, render, clear) {
   var step = (document.getElementById('shapes') || document.getElementById('plans')).parentNode;
   step.classList.toggle('many', n > BIG);
   step.classList.toggle('few', !!on && n <= BIG);
+  /* EV14: BROWSE sits between the other two when there is a library to ask,
+     so the keys share the room between BACK and BEGIN two or three ways. */
+  var shown = [bar.edit].concat(canBrowse() ? [bar.browse] : [], two ? [bar.more] : []);
   var gap = 16, top = getComputedStyle(back).top, left = 0, wide = 0;
   if (on) {
     left = back.offsetLeft + back.offsetWidth + gap;
     wide = begin.offsetLeft - gap - left;
-    wide = Math.min(320, two ? (wide - gap) / 2 : wide);
+    wide = Math.min(320, (wide - gap * (shown.length - 1)) / shown.length);
   }
-  [bar.edit, bar.more].forEach(function (b, i) {
-    var show = on && (i === 0 || two);
+  [bar.edit, bar.browse, bar.more].forEach(function (b) {
+    var i = shown.indexOf(b), show = on && i >= 0;
     b.classList.toggle('gone', !show);
     b.style.cssText = show ? 'display:' + getComputedStyle(back).display + ';position:absolute;right:auto;bottom:auto;margin:0;' +
       'min-width:0;max-width:none;padding-left:0;padding-right:0;text-align:center;white-space:nowrap;letter-spacing:.06em;' +
       'top:' + top + ';left:' + (left + i * (wide + gap)) + 'px;width:' + wide + 'px;height:' + back.offsetHeight + 'px' : 'display:none';
-    (b.querySelector('.lab') || b).textContent = i ? 'MORE ' + (pageNo + 1) + '/' + Math.ceil(n / PER_PAGE) : canFetch() ? 'ADD OR REMOVE' : 'MY ROUTES';
+    (b.querySelector('.lab') || b).textContent = b === bar.more ? 'MORE ' + (pageNo + 1) + '/' + Math.ceil(n / PER_PAGE)
+      : b === bar.browse ? 'BROWSE' : canFetch() ? 'ADD OR REMOVE' : 'MY ROUTES';
   });
-  if (on && !was && !n) manageRoutes();
+  if (!on) closeLibrary(true);   // EV14: leaving the picker takes the library with it
+  /* With nothing to pick, go straight to where routes come from: the library
+     when there is one (EV14), Settings otherwise. */
+  if (on && !was && !n) { if (canBrowse()) openLibrary(); else manageRoutes(); }
 }
 
 /* ===========================================================================
@@ -1632,8 +1647,46 @@ function stub() {
      be designed and reviewed in a browser. Real ones come from the phone, and
      the shape matches RouteStore.swift exactly: segments are
      [startM, endM, incline] triples. */
+  /* Fork (ernie/stride), EV14: a pretend route library, so BROWSE, the filter
+     and GET can be reviewed in a browser. `?library=off` answers the way a
+     console with no network does. What GET fetches joins the routes above. */
+  var pretendLib = [
+    { id: 'toronto-10k', name: 'Toronto Marathon 10K', area: 'Toronto, Canada',
+      desc: 'The 2027 race course at Exhibition Place: one flat loop of 10.1 km.',
+      distance_m: 10100, climb_m: 9, file: 'gpx/toronto-10k.gpx', bytes: 190000, points: 1010 },
+    { id: 'high-park', name: 'High Park hills', area: 'Toronto, Canada', desc: 'Up from the pond and round the ravine.',
+      distance_m: 4200, climb_m: 64, file: 'gpx/high-park.gpx', bytes: 84000, points: 420 },
+    { id: 'seawall', name: 'Stanley Park seawall', area: 'Vancouver, Canada', desc: 'Flat, with the water the whole way.',
+      distance_m: 9300, climb_m: 6, file: 'gpx/seawall.gpx', bytes: 160000, points: 930 }
+  ], pretendGot = [];
+  var libraryOff = /(^|[?&])library=off/.test(global.location.search);
+  s.libraryRoutes = function () {
+    global.setTimeout(function () {
+      var have = pretendGot.map(function (r) { return r.library_id; });
+      global.STRIDE.libraryListed(libraryOff ? { ok: false, error: 'no network' } : {
+        ok: true, stale: false, license: 'CC BY 4.0',
+        routes: pretendLib.map(function (e) {
+          var o = JSON.parse(JSON.stringify(e));
+          o.onConsole = have.indexOf(e.id) >= 0;
+          return o;
+        })
+      });
+    }, 400);
+  };
+  s.libraryFetch = function (id) {
+    global.setTimeout(function () {
+      var e = pretendLib.filter(function (x) { return x.id === id; })[0];
+      if (!e) { global.STRIDE.libraryFetched({ ok: false, id: id, error: 'route not found' }); return; }
+      var r = { id: 'gpx-' + id, name: e.name, library_id: id, area: e.area, source: 'gpx', loop: id === 'toronto-10k',
+                distance_m: e.distance_m, climb_m: e.climb_m, segments: [[0, e.distance_m, 0]], hasShape: true };
+      pretendGot = [r].concat(pretendGot.filter(function (x) { return x.id !== r.id; }));
+      global.STRIDE.libraryFetched({ ok: true, id: id, route: r });
+    }, 900);
+  };
+  s.removeRoute = function (id) { pretendGot = pretendGot.filter(function (x) { return x.id !== id; }); };
+
   s.routes = function () {
-    return JSON.stringify([
+    return JSON.stringify(pretendGot.concat([
       { id: 'demo-river', name: 'Friday river loop', distance_m: 5060,
         climb_m: 18, difficulty: 1.0,
         segments: [[0,900,0],[900,1400,1],[1400,2100,2],[2100,2600,1],
@@ -1642,7 +1695,7 @@ function stub() {
         climb_m: 68, difficulty: 1.0,
         segments: [[0,200,6],[200,700,8],[700,1100,5],[1100,1600,2],
                    [1600,2100,-2],[2100,2500,-3],[2500,3030,0]] }
-    ]);
+    ]));
   };
   /* Fork (ernie/stride), EV9: one program on the desktop, so the picker,
      start screen and banner can be reviewed in a browser, on every theme
@@ -3039,6 +3092,258 @@ function progScreens(o) {
 }
 
 /* ===========================================================================
+   6h. THE ROUTE LIBRARY  (Fork, ernie/stride, EV14)
+   ---------------------------------------------------------------------------
+   Owner: "store them in like github and have search/selector. The person
+   enters the name of a route or sees all of the submitted ones and then it
+   downloads to the console." BROWSE on the route picker (routeBar, section
+   3) opens this screen; Kotlin does the network (Library.kt) and reads the
+   GPX (Gpx.kt), and a route that arrives is on the picker like any other.
+
+   Made here once, on every theme, the way section 6g makes the program
+   screens: plain elements with the names below, and each page's CSS gives
+   them its own colours. BACK, MORE and GET are copies of the page's own BACK
+   key, so they are that theme's keys already; a card carries the class of the
+   page's own route cards as well as .libcard.
+
+   The contract (ids, then classes):
+     #libScreen (.libscreen)   the screen, over the setup steps
+     #libHead, #libSub         the title, and the count and licence line
+     #libFilter (.lib-filter)  the filter box; the on-screen keyboard types
+                               into it and the list narrows on every key
+     #libSays (.lib-says)      what is happening, or what went wrong (.warn)
+     #libList (.lib-list)      up to six cards (.libcard) of .nm name, .ar
+                               area, .ds distance and climb, .dc description,
+                               and a key, .get, or .get.on for ON CONSOLE
+     #libEmpty (.lib-empty)    nothing to list, or nothing matches
+     #libBack, #libMore        the page's BACK key, twice over
+   Distances go through kmText(), so a walker in miles sees miles.
+   =========================================================================== */
+var lib = null, LIB_PER_PAGE = 6;
+
+function canBrowse() {
+  try { return typeof global.Stride.libraryRoutes === 'function'; } catch (e) { return false; }
+}
+
+/* The page's own route card class, so a library card is one of the theme's cards. */
+function libCardClass() {
+  var box = document.getElementById('shapes') || document.getElementById('plans');
+  var c = box && box.firstElementChild;
+  if (!c) { box = document.getElementById('people'); c = box && box.firstElementChild; }
+  return c ? c.className.replace(/\b(pick|down|on|gone)\b/g, ' ').replace(/\s+/g, ' ').trim() : '';
+}
+
+/* A copy of the page's BACK, keeping its look and none of its listeners. */
+function libKey(back, id, text) {
+  var b = back.cloneNode(true);
+  if (id) b.id = id; else b.removeAttribute('id');
+  b.classList.remove('gone');
+  (b.querySelector('.lab') || b).textContent = text;
+  return b;
+}
+
+/* Layout only, at class weight, so a page's #libScreen rules win. The
+   background is the page's own, read once. */
+function libCss() {
+  var bg = getComputedStyle(document.body).backgroundColor || '#000';
+  return '.libscreen{position:absolute;top:0;left:0;width:1280px;height:800px;z-index:45;background:' + bg + ';display:none}' +
+    '.libscreen .lib-head{position:absolute;left:60px;top:36px;font-size:44px;line-height:52px}' +
+    '.libscreen .lib-sub{position:absolute;left:62px;top:92px;width:1100px;font-size:17px;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+    '.libscreen .lib-filter{position:absolute;left:60px;top:128px;width:540px;height:62px;padding:0 20px;font:inherit;font-size:22px;' +
+    'border:2px solid currentColor;border-radius:12px;background:transparent;color:inherit;outline:none}' +
+    '.libscreen .lib-says{position:absolute;left:630px;top:128px;width:590px;height:62px;line-height:62px;font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+    '.libscreen .lib-list{position:absolute;left:60px;top:212px;width:1160px;display:flex;flex-wrap:wrap}' +
+    '.libscreen .libcard{position:relative;display:block;flex:0 0 370px;width:370px;height:200px;margin:0 25px 20px 0;padding:0;text-align:left;overflow:hidden}' +
+    '.libscreen .libcard:nth-child(3n){margin-right:0}' +
+    '.libscreen .libcard .nm{position:absolute;left:22px;right:20px;top:18px;font-size:24px;line-height:30px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+    '.libscreen .libcard .ar{position:absolute;left:22px;right:20px;top:52px;font-size:15px;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+    '.libscreen .libcard .ds{position:absolute;left:22px;right:20px;top:78px;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+    '.libscreen .libcard .dc{position:absolute;left:22px;right:190px;top:108px;height:76px;font-size:14px;line-height:19px;opacity:.75;overflow:hidden}' +
+    '.libscreen .libcard .get{position:absolute;left:auto;top:auto;right:16px;bottom:16px;width:160px;height:56px;margin:0;padding:0;min-width:0;' +
+    'display:flex;align-items:center;justify-content:center;text-align:center;font-size:16px;white-space:nowrap}' +
+    '.libscreen .libcard .get .lab{position:static;display:inline;width:auto;top:auto;left:auto}' +
+    '.libscreen .libcard .get.on{opacity:.55}' +
+    '.libscreen .lib-empty{position:absolute;left:240px;top:330px;width:800px;text-align:center;font-size:22px;line-height:1.5;opacity:.8}';
+}
+
+function libBuild() {
+  if (lib) return lib;
+  var back = document.getElementById('btnBack');
+  if (!back) return null;
+  var st = document.createElement('style');
+  st.textContent = libCss();
+  document.head.appendChild(st);
+  var s = document.createElement('div');
+  s.id = 'libScreen';
+  s.className = 'libscreen';
+  s.innerHTML = '<div id="libHead" class="lib-head">Route library</div>' +
+    '<div id="libSub" class="lib-sub"></div>' +
+    '<input id="libFilter" class="lib-filter" readonly maxlength="30" placeholder="Type a name or a place">' +
+    '<div id="libSays" class="lib-says"></div>' +
+    '<div id="libList" class="lib-list"></div>' +
+    '<div id="libEmpty" class="lib-empty"></div>';
+  /* On the body, over the whole canvas, whatever BACK happens to sit in: the
+     safety key and sleep screens are above it, Settings and the keyboard far above. */
+  document.body.appendChild(s);
+  lib = { el: s, back: back, routes: [], page: 0, says: '', warn: false, sub: '', busy: '', loaded: false, open: false,
+          card: libCardClass() };
+  lib.keyBack = libKey(back, 'libBack', 'BACK');
+  lib.keyMore = libKey(back, 'libMore', 'MORE');
+  s.appendChild(lib.keyBack);
+  s.appendChild(lib.keyMore);
+  tap(lib.keyBack, function () { closeLibrary(); });
+  tap(lib.keyMore, function () { lib.page++; libDraw(); });
+  var f = s.querySelector('#libFilter');
+  f.sxLabel = 'Filter';
+  // Every key narrows the list, not only DONE: the owner types a name and watches it appear.
+  f.sxInput = function () { lib.page = 0; libDraw(); };
+  f.sxCommit = f.sxInput;
+  tap(f, function () {
+    if (global.STRIDE_SETTINGS && global.STRIDE_SETTINGS.typeInto) global.STRIDE_SETTINGS.typeInto(f);
+  });
+  return lib;
+}
+
+/* BACK and MORE sit where the picker's BACK and its first key sit. */
+function libPlace() {
+  var b = lib.back, gap = 16, x = 0, y = 0;
+  // Canvas pixels: offsets summed up to the body, which zoom does not touch.
+  for (var e = b; e && e !== document.body; e = e.offsetParent) { x += e.offsetLeft; y += e.offsetTop; }
+  var at = 'position:absolute;right:auto;bottom:auto;margin:0;min-width:0;max-width:none;text-align:center;white-space:nowrap;' +
+    'display:' + (getComputedStyle(b).display === 'none' ? 'block' : getComputedStyle(b).display) + ';' +
+    'top:' + y + 'px;height:' + b.offsetHeight + 'px;width:' + b.offsetWidth + 'px;';
+  lib.keyBack.style.cssText = at + 'left:' + x + 'px';
+  lib.keyMore.style.cssText = at + 'left:' + (x + b.offsetWidth + gap) + 'px';
+}
+
+function libHere() {
+  var out = {};
+  try {
+    JSON.parse(global.Stride.routes() || '[]').forEach(function (r) { if (r.library_id) out[r.library_id] = true; });
+  } catch (e) {}
+  return out;
+}
+
+/* Kotlin's words are short and lower case ("no network"); the screen says them as a sentence. */
+function libSentence(t) {
+  t = String(t || 'no network');
+  t = t.charAt(0).toUpperCase() + t.slice(1);
+  return /[.!?…]$/.test(t) ? t : t + '.';
+}
+
+function libLine(r) {
+  return kmText((r.distance_m || 0) / 1000) + ' · ' + Math.round(r.climb_m || 0) + ' m of climb';
+}
+
+function libCard(r, here) {
+  var c = document.createElement('div');
+  c.className = (lib.card ? lib.card + ' ' : '') + 'libcard';
+  c.innerHTML = '<span class="nm">' + esc(r.name) + '</span>' +
+    '<span class="ar">' + esc(r.area || '') + '</span>' +
+    '<span class="ds">' + esc(libLine(r)) + '</span>' +
+    '<span class="dc">' + esc(r.desc || '') + '</span>';
+  var g = libKey(lib.back, '', here ? 'ON CONSOLE' : lib.busy === r.id ? 'GETTING…' : 'GET');
+  g.style.cssText = '';
+  g.classList.add('get');
+  if (here) g.classList.add('on');
+  // One press: GET asks nothing that REMOVE would not undo.
+  if (!here) tap(g, function () { if (!lib.busy) libGet(r); });
+  c.appendChild(g);
+  return c;
+}
+
+function libDraw() {
+  if (!lib) return;
+  var q = (lib.el.querySelector('#libFilter').value || '').trim().toLowerCase();
+  var shown = lib.routes.filter(function (r) {
+    return !q || String(r.name || '').toLowerCase().indexOf(q) >= 0 || String(r.area || '').toLowerCase().indexOf(q) >= 0;
+  });
+  var pages = Math.max(1, Math.ceil(shown.length / LIB_PER_PAGE));
+  if (lib.page >= pages) lib.page = 0;
+  var here = libHere(), list = lib.el.querySelector('#libList');
+  list.innerHTML = '';
+  shown.slice(lib.page * LIB_PER_PAGE, (lib.page + 1) * LIB_PER_PAGE).forEach(function (r) {
+    list.appendChild(libCard(r, !!here[r.id]));
+  });
+  lib.el.querySelector('#libSub').textContent = lib.sub;
+  var says = lib.el.querySelector('#libSays');
+  says.textContent = lib.says;
+  says.classList.toggle('warn', !!lib.warn);
+  lib.el.querySelector('#libEmpty').textContent = !lib.loaded ? ''
+    : !lib.routes.length ? (lib.warn ? 'The library could not be reached. Check the treadmill’s wifi, or the address in Settings, My routes.'
+                                     : 'The library has no routes yet.')
+    : !shown.length ? 'No route matches “' + q + '”.' : '';
+  lib.keyMore.style.display = shown.length > LIB_PER_PAGE ? lib.keyBack.style.display : 'none';
+  (lib.keyMore.querySelector('.lab') || lib.keyMore).textContent = 'MORE ' + (lib.page + 1) + '/' + pages;
+}
+
+function openLibrary() {
+  if (!canBrowse() || !libBuild()) return;
+  libPlace();
+  lib.open = true;
+  lib.el.style.display = 'block';
+  lib.routes = []; lib.page = 0; lib.busy = ''; lib.loaded = false; lib.sub = '';
+  lib.says = 'Looking at the library…'; lib.warn = false;
+  lib.el.querySelector('#libFilter').value = '';
+  libDraw();
+  try { global.Stride.libraryRoutes(); } catch (e) { libraryListed({ ok: false, error: 'no network' }); }
+}
+
+/* Kotlin's answer to Stride.libraryRoutes(). */
+function libraryListed(r) {
+  if (!lib || !lib.open) return;
+  lib.loaded = true;
+  if (!r || !r.ok) {
+    lib.routes = [];
+    lib.says = libSentence(r && r.error);
+    lib.warn = true;
+  } else {
+    lib.routes = r.routes || [];
+    var n = lib.routes.length;
+    lib.sub = n + (n === 1 ? ' route' : ' routes') + (r.license ? ' · shared under ' + r.license : '');
+    lib.says = r.stale ? 'Offline: this is the list from the last time the library answered.' : '';
+    lib.warn = !!r.stale;
+  }
+  libDraw();
+}
+
+function libGet(r) {
+  lib.busy = r.id;
+  lib.says = 'Getting ' + (r.name || 'the route') + '…';
+  lib.warn = false;
+  libDraw();
+  try { global.Stride.libraryFetch(r.id); } catch (e) { libraryFetched({ ok: false, id: r.id, error: 'no network' }); }
+}
+
+/* Kotlin's answer to Stride.libraryFetch(id). */
+function libraryFetched(r) {
+  if (!lib) return;
+  lib.busy = '';
+  if (r && r.ok) {
+    lib.says = 'Added ' + ((r.route && r.route.name) || 'the route') + '. It is on your routes now.';
+    lib.warn = false;
+  } else {
+    lib.says = libSentence(r && r.error);
+    lib.warn = true;
+  }
+  if (lib.open) libDraw();
+}
+
+/* BACK: the picker again, with whatever was fetched on it. `quiet` when the
+   picker itself is going away. */
+function closeLibrary(quiet) {
+  if (!lib || !lib.open) return;
+  lib.open = false;
+  lib.el.style.display = 'none';
+  if (global.STRIDE_SETTINGS && global.STRIDE_SETTINGS.closeKeyboard) global.STRIDE_SETTINGS.closeKeyboard();
+  if (quiet === true || !bar || !bar.on) return;
+  pageNo = 0;
+  bar.clear();
+  if (routeCount()) bar.render();
+  else lib.back.dispatchEvent(new Event('click', { bubbles: true }));
+}
+
+/* ===========================================================================
    7. DESKTOP DEMO
    ---------------------------------------------------------------------------
    Only runs when the bridge is a stub, so it can never fight the real
@@ -3261,6 +3566,12 @@ global.STRIDE = {
   routeBar: routeBar,
   canFetch: canFetch,
   routeFetched: function (r) { global.STRIDE_SETTINGS.routeFetched(r); },
+  /* Fork (ernie/stride), EV14: the route library, section 6h. */
+  canBrowse: canBrowse,
+  openLibrary: openLibrary,
+  closeLibrary: closeLibrary,
+  libraryListed: libraryListed,
+  libraryFetched: libraryFetched,
   loopMark: loopMark,
   tappedLoop: tappedLoop,
   loopedClimb: loopedClimb,

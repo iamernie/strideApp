@@ -456,6 +456,8 @@
       // KEZ when you wanted Kez, and nothing on screen explains why.
       if (kbShift) { kbShift = false; paintCase(); }
       draw();
+      // Fork (ernie/stride), EV14: a box that wants every key, like the library's filter.
+      if (kbTarget.sxInput) kbTarget.sxInput();
       if (kbTarget.sxFull && kbTarget.value.length >= max) closeKeyboard();
     };
 
@@ -485,6 +487,7 @@
           kbTarget.value = kbTarget.value.slice(0, -1);
           if (kbTarget.sxTidy) kbTarget.value = kbTarget.sxTidy(kbTarget.value);
           draw();
+          if (kbTarget.sxInput) kbTarget.sxInput();   // Fork (ernie/stride), EV14
         }));
       }
       kb.appendChild(r);
@@ -500,8 +503,34 @@
     last.appendChild(press(el('button', 'sx-wide sx-go', 'DONE'), closeKeyboard));
     kb.appendChild(last);
 
-    root.appendChild(kb);
+    // Fork (ernie/stride), EV14: placed by openKeyboard, in Settings or in the host below.
     return kb;
+  }
+
+  /* Fork (ernie/stride), EV14: the same keyboard for a box outside Settings,
+     the route library's filter. One keyboard, moved between Settings and a
+     small host of its own at the foot of the screen, with the same styles in
+     its own shadow root so no page rule reaches it. Nothing else of Settings
+     opens. False where there is no shadow DOM to keep it apart. */
+  var kbHost = null, kbMount = null;
+
+  function typeInto(input) {
+    if (!kbMount) {
+      var h = el('div');
+      h.id = 'stride-keyboard';
+      // A box of no height at the foot of the screen; the keyboard stands up out of it.
+      h.style.cssText = 'position:fixed;left:0;right:0;bottom:0;height:0;z-index:9001';
+      if (!h.attachShadow) return false;
+      document.body.appendChild(h);
+      kbHost = h;
+      kbMount = h.attachShadow({ mode: 'open' });
+      var st = document.createElement('style');
+      st.textContent = CSS + '.sx-kb{font-family:"Helvetica Neue",Arial,sans-serif;color:#eaf0ff;' +
+        '-webkit-font-smoothing:antialiased;user-select:none}';
+      kbMount.appendChild(st);
+    }
+    openKeyboard(input, kbMount);
+    return true;
   }
 
   function paintCase() {
@@ -517,8 +546,11 @@
     });
   }
 
-  function openKeyboard(input) {
+  function openKeyboard(input, mount) {
     buildKeyboard();
+    // EV14: into Settings, unless typeInto() gave it somewhere else to be.
+    var into = mount || root;
+    if (into && kb.parentNode !== into) into.appendChild(kb);
     kbTarget = input;
     kb.sxAutoShift();
     kb.sxDraw();
@@ -1153,6 +1185,17 @@
       sc.appendChild(g0);
     }
 
+    /* Fork (ernie/stride), EV14: where BROWSE on the route picker looks. An
+       emptied box goes back to the owner's own library rather than nowhere. */
+    if (has('libraryRoutes')) {
+      var gl = group('');
+      var lu = field('route_library_url', (S || load()).route_library_url || '');
+      lu.style.width = '560px';
+      lu.style.fontSize = '17px';
+      gl.appendChild(row('Route library', 'The address of the library’s index.json. BROWSE on the route picker lists it.', lu));
+      sc.appendChild(gl);
+    }
+
     var hiddenN = 0;
     try { hiddenN = has('hiddenRoutes') ? bridge().hiddenRoutes() : 0; } catch (e) {}
 
@@ -1381,5 +1424,6 @@
 
   function isOpen() { return !!shadowHost && shadowHost.style.display !== 'none'; }
 
-  global.STRIDE_SETTINGS = { open: open, close: close, isOpen: isOpen, routeFetched: routeFetched };
+  global.STRIDE_SETTINGS = { open: open, close: close, isOpen: isOpen, routeFetched: routeFetched,
+                             typeInto: typeInto, closeKeyboard: closeKeyboard };   // Fork (ernie/stride), EV14
 })(this);

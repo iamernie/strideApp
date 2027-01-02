@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Test fixture: 21 points due north, 0.001 degrees (about 111.195 m) apart.
+     Up 2 m a point for ten points, then down 5 m a point. Two track segments,
+     joined; the waypoint is not part of the track. -->
+<gpx version="1.1" creator="fixture" xmlns="http://www.topografix.com/GPX/1/1">
+  <wpt lat="43.700000" lon="-79.500000"><ele>300</ele><name>not the track</name></wpt>
+  <trk>
+    <name>Open fixture</name>
+    <trkseg>
+      <trkpt lat="43.600" lon="-79.400"><ele>100</ele></trkpt>
+      <trkpt lat="43.601" lon="-79.400"><ele>102</ele></trkpt>
+      <trkpt lat="43.602" lon="-79.400"><ele>104</ele></trkpt>
+      <trkpt lat="43.603" lon="-79.400"><ele>106</ele></trkpt>
+      <trkpt lat="43.604" lon="-79.400"><ele>108</ele></trkpt>
+      <trkpt lat="43.605" lon="-79.400"><ele>110</ele></trkpt>
+      <trkpt lat="43.606" lon="-79.400"><ele>112</ele></trkpt>
+      <trkpt lat="43.607" lon="-79.400"><ele>114</ele></trkpt>
+      <trkpt lat="43.608" lon="-79.400"><ele>116</ele></trkpt>
+      <trkpt lat="43.609" lon="-79.400"><ele>118</ele></trkpt>
+      <trkpt lat="43.610" lon="-79.400"><ele>120</ele><time>2026-05-01T10:00:00Z</time></trkpt>
+    </trkseg>
+    <trkseg>
+      <trkpt lat="43.611" lon="-79.400"><ele>115</ele></trkpt>
+      <trkpt lat="43.612" lon="-79.400"><ele>110</ele></trkpt>
+      <trkpt lat="43.613" lon="-79.400"><ele>105</ele></trkpt>
+      <trkpt lat="43.614" lon="-79.400"><ele>100</ele></trkpt>
+      <trkpt lat="43.615" lon="-79.400"><ele>95</ele></trkpt>
+      <trkpt lat="43.616" lon="-79.400"><ele>90</ele></trkpt>
+      <trkpt lat="43.617" lon="-79.400"><ele>85</ele></trkpt>
+      <trkpt lat="43.618" lon="-79.400"><ele>80</ele></trkpt>
+      <trkpt lat="43.619" lon="-79.400"><ele>75</ele></trkpt>
+      <trkpt lat="43.620" lon="-79.400"><ele>70</ele></trkpt>
+    </trkseg>
+  </trk>
+</gpx>

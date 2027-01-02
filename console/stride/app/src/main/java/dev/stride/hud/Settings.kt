@@ -41,7 +41,8 @@ import org.json.JSONObject
  * `programs_on` and `program_banner_every` for training programs and the
  * walker's `max_kph`, and (EV10) `program_progress` and `program_history`,
  * each walker's place and sessions in each program, kept through a settings
- * reset, and a setter for `max_kph`,
+ * reset, and a setter for `max_kph`, and (EV14) `route_library_url`, where
+ * BROWSE finds the route library,
  * marked "Fork (ernie/stride)".
  */
 class Settings(context: Context) {
@@ -120,6 +121,10 @@ class Settings(context: Context) {
         const val PROGRAM_PROGRESS = "program_progress"
         /** EV10: each walker's program sessions, for the summary screen. See ProgramHistory. */
         const val PROGRAM_HISTORY = "program_history"
+
+        // --- route library (Fork (ernie/stride), EV14) ---
+        /** The library's index.json. Blank means [Library.DEFAULT_URL]. */
+        const val ROUTE_LIBRARY_URL = "route_library_url"
 
         /**
          * How fast a guided walk may move the deck, as three named presets
@@ -522,6 +527,12 @@ class Settings(context: Context) {
         savePeople(people().map { if (it.name == name) it.copy(maxKph = kph.coerceAtLeast(0.0)) else it })
     }
 
+    // --- route library (Fork (ernie/stride), EV14) -------------------------------
+
+    /** Where BROWSE looks. A cleared box goes back to the owner's address rather than to nothing. */
+    fun routeLibraryUrl(): String =
+        prefs.getString(ROUTE_LIBRARY_URL, "")?.trim()?.takeIf { it.isNotEmpty() } ?: Library.DEFAULT_URL
+
     // --- the whole thing, for the settings screen ------------------------------
 
     /**
@@ -575,6 +586,7 @@ class Settings(context: Context) {
         .put(SPEAKER_LIVE, speakerLive())            // Fork (ernie/stride), EV8
         .put(PROGRAMS_ON, programsOn())              // Fork (ernie/stride), EV9
         .put(PROGRAM_BANNER_EVERY, programBannerEvery())   // Fork (ernie/stride), EV9
+        .put(ROUTE_LIBRARY_URL, routeLibraryUrl())   // Fork (ernie/stride), EV14
 
     /**
      * Save one value, typed by what the key expects rather than by what

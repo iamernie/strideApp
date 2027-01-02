@@ -48,8 +48,9 @@ import kotlin.concurrent.thread
  * program session kept in finishWorkout() and stopProgram(), with the
  * programSummary, resetProgram and restartSession calls (see ProgramHistory),
  * and (EV12) heart-rate control in programTick() on the strap's reading, with
- * its snapshot fields (see ProgramEngine.heart). Each change is marked
- * "Fork (ernie/stride)".
+ * its snapshot fields (see ProgramEngine.heart), and (EV14) the route library
+ * bridge, libraryRoutes() and libraryFetch() (see Library, Gpx). Each change
+ * is marked "Fork (ernie/stride)".
  */
 class MainActivity : Activity() {
 
@@ -1137,6 +1138,50 @@ class MainActivity : Activity() {
             }
         }
 
+        /**
+         * Fork (ernie/stride), EV14: the route library's index, for BROWSE. On a
+         * thread, like [fetchRoute], because the network may take seconds; the
+         * page hears back through `STRIDE.libraryListed` with
+         * `{ok, stale, license, routes:[… onConsole]}` or `{ok:false, error}`.
+         */
+        @JavascriptInterface fun libraryRoutes() {
+            thread(name = "library-index") {
+                val out = try {
+                    val ix = Library.index(cfg.routeLibraryUrl(), Library.http, libraryCache())
+                    Library.listJson(ix, this@MainActivity.routes.libraryIds())
+                } catch (e: Library.Trouble) {
+                    JSONObject().put("ok", false).put("error", e.message)
+                } catch (e: Exception) {
+                    Log.w(TAG, "library index failed", e)
+                    JSONObject().put("ok", false).put("error", Library.NO_NETWORK)
+                }
+                toPage("STRIDE.libraryListed", out)
+            }
+        }
+
+        /**
+         * EV14: GET on a library card. Downloads that route's GPX from beside the
+         * index, reads it ([Gpx]), keeps it ([Routes.addGpx]) and answers through
+         * `STRIDE.libraryFetched` with `{ok, id, route}` (the route as the list
+         * sees it) or `{ok:false, id, error}`.
+         */
+        @JavascriptInterface fun libraryFetch(id: String) {
+            thread(name = "library-fetch") {
+                val out = JSONObject().put("id", id)
+                try {
+                    val r = Library.route(cfg.routeLibraryUrl(), id, Library.http, libraryCache(), System.currentTimeMillis())
+                    this@MainActivity.routes.addGpx(r)
+                    out.put("ok", true).put("route", this@MainActivity.routes.listItem(r.getString("id")))
+                } catch (e: Library.Trouble) {
+                    out.put("ok", false).put("error", e.message)
+                } catch (e: Exception) {
+                    Log.w(TAG, "library fetch failed", e)
+                    out.put("ok", false).put("error", Library.NO_NETWORK)
+                }
+                toPage("STRIDE.libraryFetched", out)
+            }
+        }
+
         @JavascriptInterface fun removeRoute(id: String) = this@MainActivity.routes.remove(id)
         @JavascriptInterface fun hiddenRoutes(): Int = this@MainActivity.routes.hiddenCount()
         @JavascriptInterface fun unhideRoutes() = this@MainActivity.routes.unhide()
@@ -1161,6 +1206,7 @@ class MainActivity : Activity() {
                 Log.w(TAG, "no such route: $id")
                 return
             }
+            // Fork (ernie/stride), EV14: a GPX loop is one lap and never turned round; outAndBack() leaves it as it is.
             val r = if (loop) found.outAndBack() else found
 
             route = r
@@ -1198,7 +1244,7 @@ class MainActivity : Activity() {
             )
             Log.i(TAG, "route: ${r.name}, ${"%.2f".format(r.distanceM / 1000)} km, " +
                     "${"%.0f".format(r.climbM)} m climb, ${r.segments.size} segments" +
-                    if (loop) " (looped)" else "")
+                    if (loop && !found.loop) " (looped)" else if (found.loop) " (one lap of a loop)" else "")
             pushPlan()
             repaint()
         }
@@ -2219,6 +2265,15 @@ class MainActivity : Activity() {
      * fetched at the moment somebody is standing on the belt choosing it.
      */
     private val routes by lazy { Routes(this) }
+
+    /** Fork (ernie/stride), EV14: the last route library index that answered. See [Library.index]. */
+    private fun libraryCache() = java.io.File(filesDir, "library-index.json")
+
+    /** EV14: an answer for the page from a worker thread, the way fetchRoute sends its. */
+    private fun toPage(fn: String, o: JSONObject) {
+        val json = o.toString().replace(" ", "").replace(" ", "")
+        runOnUiThread { web.evaluateJavascript("window.STRIDE && $fn && $fn($json)", null) }
+    }
 
     // Fork (ernie/stride), EV9: training programs (Program, ProgramEngine).
     /** The built-in programs, read once. A bad entry is logged and left out, never fatal. */

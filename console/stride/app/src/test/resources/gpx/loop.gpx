@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Test fixture: a rectangle walked anticlockwise from its south-west corner,
+     stopping about 111 m short of where it began, the way a recorded loop
+     does. No heights, so it is flat. -->
+<gpx version="1.1" creator="fixture" xmlns="http://www.topografix.com/GPX/1/1">
+  <trk>
+    <name>Loop fixture</name>
+    <trkseg>
+      <trkpt lat="43.6300" lon="-79.4200"/>
+      <trkpt lat="43.6300" lon="-79.4180"/>
+      <trkpt lat="43.6300" lon="-79.4160"/>
+      <trkpt lat="43.6300" lon="-79.4140"/>
+      <trkpt lat="43.6300" lon="-79.4120"/>
+      <trkpt lat="43.6300" lon="-79.4100"/>
+      <trkpt lat="43.6320" lon="-79.4100"/>
+      <trkpt lat="43.6340" lon="-79.4100"/>
+      <trkpt lat="43.6360" lon="-79.4100"/>
+      <trkpt lat="43.6360" lon="-79.4120"/>
+      <trkpt lat="43.6360" lon="-79.4140"/>
+      <trkpt lat="43.6360" lon="-79.4160"/>
+      <trkpt lat="43.6360" lon="-79.4180"/>
+      <trkpt lat="43.6360" lon="-79.4200"/>
+      <trkpt lat="43.6340" lon="-79.4200"/>
+      <trkpt lat="43.6320" lon="-79.4200"/>
+      <trkpt lat="43.6310" lon="-79.4200"/>
+    </trkseg>
+  </trk>
+</gpx>
