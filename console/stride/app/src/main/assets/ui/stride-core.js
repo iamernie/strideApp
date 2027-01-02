@@ -41,6 +41,10 @@
    EV12: heart-rate control in section 6f: the heart chip and the heart
    messages in the run strip (progHeartChip, progHeartLine), read from the
    snapshot's hrZone, hrControl, hrSource and hrNote.
+   EV13: section 6f on every theme (progHere() no longer asks which), and
+   section 6g, progScreens(), the program screens for Original, Ember,
+   Cluster, Daylight, Pacer and Vista by one id and class contract; the
+   desktop stub's demo program shows on all of them.
    =========================================================================== */
 (function (global) {
 'use strict';
@@ -1640,8 +1644,9 @@ function stub() {
                    [1600,2100,-2],[2100,2500,-3],[2500,3030,0]] }
     ]);
   };
-  /* Fork (ernie/stride), EV9: one program on the desktop, so Clay's picker,
-     start screen and banner can be reviewed in a browser. Same shape as
+  /* Fork (ernie/stride), EV9: one program on the desktop, so the picker,
+     start screen and banner can be reviewed in a browser, on every theme
+     since EV13. Same shape as
      Stride.programs() and Stride.programSession() on the console. */
   s.programs = function () {
     return JSON.stringify([{ id: 'hills', name: 'Hill walk', version: 1, maxKph: 7, builtin: true,
@@ -2297,25 +2302,40 @@ function quickPick(el, kind) {
    ---------------------------------------------------------------------------
    A program sets the belt speed and the incline by itself (ProgramEngine.kt).
    The page only lists the programs, shows a session before it starts, asks
-   for the warning to be read, and draws the strip during the run. Clay only,
-   for now (owner: "Only on the clay theme"): progHere() is false on every
-   other interface, so nothing here draws there, and the one shared hook that
-   is not gated by theme, the quick-pick cap, only acts on a snapshot that
-   carries program fields, which only a Clay start can produce.
+   for the warning to be read, and draws the strip during the run.
+
+   EV13: on every interface (owner: "It should be for all themes and everyone
+   should have their own information. The exception is guests."). These
+   helpers only make text, numbers and states; each page owns the look. The
+   contract a page keeps so the same words land in the same places:
+     screens   stPrograms (list, cards in #progs), stProgStart (#psName,
+               #psSum, #psPick, #psBanner, #psTable), stProgSum (#psums,
+               #psEmpty), the control-step card #pickPrograms
+     dock      #btnSkipDay, #btnMyProgress, #btnSumMore, and the page's own
+               BACK and BEGIN
+     live      #psLive holding #psBadge, #psTitle, #psMeta, #segNext (the
+               NEXT, notice and warning line) and #progResume with #progChip
+               inside (RESUME PLAN and the percent)
+     classes   .notice and .warn on the next line; on the heart chip
+               .hchip plus its tone (ease, give, in, out, off); .on on the
+               chosen level (Clay's own screens use .pick); .dn for a done
+               mark; .on and .nx on the done bar; .red on a key that has been
+               pressed once and asks SURE?; .mute on BEGIN until it may start
+   All seven pages keep it since EV13. A page without #pickPrograms shows no
+   Programs card, so it never reaches a screen it does not have.
 
    Every speed arrives in km/h and leaves through spd(), so a walker in miles
    sees miles. Grades and times are as everywhere else.
    =========================================================================== */
 
-/** True on Clay, with the bridge able to list programs and `programs_on` on. */
+/** True with the bridge able to list programs and `programs_on` on. Any theme since EV13. */
 function progHere() {
   if (!global.Stride || typeof global.Stride.programs !== 'function') return false;
-  var clay = currentUi() === 'clay' || /clay\.html$/.test((global.location && global.location.pathname) || '');
   mi();
-  return clay && progCfgOn;
+  return progCfgOn;
 }
 
-/** The programs on offer, or [] (not Clay, switched off, or nothing to list). */
+/** The programs on offer, or [] (switched off, or nothing to list). */
 function progList() {
   if (!progHere()) return [];
   try {
@@ -2504,7 +2524,7 @@ function progHeartLine(p) {
 
 /**
  * The strip during a run, as text, from adapt()'s `program`. Null when there
- * is no program or this is not Clay. The page decides where each line goes.
+ * is no program or programs are off. The page decides where each line goes.
  *   title   "Work · 1:45 left"
  *   meta    "Hill walk · 3 of 12"
  *   max     "MAX 6 km/h", or ""; `over` when the belt is above it
@@ -2673,6 +2693,349 @@ function progLimits(raw, lim) {
   var cap = raw && raw.program ? raw.capKph || 0 : 0;
   if (!(cap > 0) || cap >= lim.maxKph) return lim;
   return { minKph: lim.minKph, maxKph: cap, minGrade: lim.minGrade, maxGrade: lim.maxGrade };
+}
+
+/* ===========================================================================
+   6g. THE PROGRAM SCREENS, FOR ANY THEME  (Fork, ernie/stride, EV13)
+   ---------------------------------------------------------------------------
+   Clay draws its own (EV9 to EV12), and stays that way. Every other page
+   gets the same screens from here, so the rules (which level opens, what
+   SKIP and RESTART ask, when BEGIN may start) are written once. What goes on
+   screen is made here as plain elements with the class names in the §6f
+   contract; how they look is the page's CSS, in its own colours.
+
+   progScreens(o), once per page:
+     o.go(step)   show 'programs', 'progstart' or 'progsum' (a flow page
+                  passes flow.go; Original has its own steps)
+     o.walker()   the name picked on the profile screen
+     o.btn        class for every button made here (level pills, steppers,
+                  I UNDERSTAND, RESTART PROGRAM, DO THIS ONE AGAIN)
+     o.card       class for a program card on the list
+     o.sumCard    class for a card on My progress
+     o.begin      the page's BEGIN, given .mute until it may start
+     o.fit        rows of the step table that fit, 16 if not said
+   and the page calls, from its own code:
+     onStep(step) on every step change, so the three dock keys and the
+                  screen it arrived at are drawn
+     offer()      true when the control step should show its Programs card
+     begin()      from BEGIN on the start screen
+     keyOut(out)  from render(), so the warning's key line and BEGIN follow
+                  the safety key
+     strip(s)     from render(), the adapted snapshot or the raw one; fills
+                  the live strip and returns progStrip()'s text, or null
+   Every show and hide here is style.display, not a page class, so a page
+   need not share anybody's CSS names to use it.
+   =========================================================================== */
+function progScreens(o) {
+  o = o || {};
+  var byId = function (id) { return global.document.getElementById(id); };
+  var btnCls = o.btn || '';
+  var fit = o.fit || 16;
+  var sel = null, acked = false, why = '', keyIsOut = false, bannerShown = true, step = '';
+  var skipArmed = false, skipTimer = null, sumPage = 0, sumArmed = '', sumTimer = null;
+
+  function show(el, on) { if (el) el.style.display = on ? '' : 'none'; }
+  /* A dock key may carry its words in a .lab child (Cluster, Original's own
+     buttons do not); write where the words are. */
+  function label(el, text) {
+    if (!el) return;
+    var l = el.querySelector('.lab');
+    (l || el).textContent = text;
+  }
+  function make(tag, cls, html) {
+    var e = global.document.createElement(tag);
+    if (cls) e.className = cls;
+    if (html != null) e.innerHTML = html;
+    return e;
+  }
+  function walkerId() { return progWalkerId(o.walker ? o.walker() : ''); }
+  function weeksOf(p) { return (p.weeks || []).map(function (w) { return w.week; }); }
+
+  /* ---- the list ---------------------------------------------------------- */
+  function renderList() {
+    var box = byId('progs');
+    if (!box) return;
+    box.innerHTML = '';
+    progList().forEach(function (p) {
+      var b = make('button', o.card || '',
+        '<span class="nm">' + esc(p.name) + '</span>' +
+        '<span class="bl">' + esc(progBlurb(p)) + '</span>' +
+        '<span class="lv">' + (p.levels || []).map(function (l) { return '<span>' + esc(l.name) + '</span>'; }).join('') + '</span>' +
+        '<span class="wk">' + esc(progCardLine(p)) + '</span>' +
+        '<span class="mx">' + esc(progMaxText(p.maxKph)) + '</span>');
+      tap(b, function () { openProgram(p); });
+      box.appendChild(b);
+    });
+  }
+
+  /* The session a program opens at: where this walker left off, on the first
+     level with a place kept; a Guest, or somebody new, at week 1 day 1. The
+     same rule as flow.setProgram on Clay. */
+  function openProgram(p) {
+    var level = ((p.levels || [])[0] || {}).id || '', pr = null;
+    for (var i = 0; i < (p.levels || []).length && !pr; i++) {
+      pr = progProgress(p.id, p.levels[i].id);
+      if (pr) level = p.levels[i].id;
+    }
+    var weeks = weeksOf(p);
+    sel = { id: p.id, level: level, week: pr ? pr.week : (weeks[0] || 1), day: pr ? pr.day : 1 };
+    o.go('progstart');
+  }
+
+  function openAt(s) {
+    sel = { id: s.id, level: s.level, week: s.week, day: s.day };
+    o.go('progstart');
+  }
+
+  /* ---- the start screen -------------------------------------------------- */
+  function stepper(word, value, max, set, done) {
+    var frag = global.document.createDocumentFragment();
+    var minus = make('button', btnCls + ' sq', '&minus;'), plus = make('button', btnCls + ' sq', '+');
+    var mid = make('span', 'wd', word + ' ' + value + ' of ' + max + (done ? '<span class="dn">done</span>' : ''));
+    tap(minus, function () { if (value > 1) set(value - 1); });
+    tap(plus, function () { if (value < max) set(value + 1); });
+    frag.appendChild(minus); frag.appendChild(mid); frag.appendChild(plus);
+    return frag;
+  }
+
+  function again() { acked = false; why = ''; renderStart(); }
+
+  function renderStart() {
+    var p = sel && progById(sel.id);
+    if (!p || !(p.weeks || []).length) return;
+    var week = (p.weeks || []).filter(function (w) { return w.week === sel.week; })[0] || p.weeks[0];
+    sel.week = week.week;
+    sel.day = Math.max(1, Math.min(sel.day, (week.days || []).length || 1));
+    var steps = progSession(sel);
+    var pr = progProgress(sel.id, sel.level), next = progNextText(pr);
+    if (byId('psName')) byId('psName').textContent = p.name;
+    if (byId('psSum')) byId('psSum').textContent = (next ? next + ' · ' : '') + progSummary(steps);
+
+    var pick = byId('psPick');
+    if (pick) {
+      pick.innerHTML = '';
+      (p.levels || []).forEach(function (l) {
+        var b = make('button', btnCls + ' lvl' + (l.id === sel.level ? ' on' : ''));
+        b.textContent = l.name;
+        tap(b, function () {
+          /* Each level keeps its own place. */
+          var at = progProgress(sel.id, l.id);
+          sel.level = l.id; sel.week = at ? at.week : weeksOf(p)[0]; sel.day = at ? at.day : 1;
+          again();
+        });
+        pick.appendChild(b);
+      });
+      var weeks = weeksOf(p);
+      if (weeks.length > 1) {
+        pick.appendChild(make('span', 'gap'));
+        pick.appendChild(stepper('WEEK', weeks.indexOf(sel.week) + 1, weeks.length,
+          function (n) { sel.week = weeks[n - 1]; sel.day = 1; again(); },
+          progWeekDone(pr, sel.week, (week.days || []).length)));
+      }
+      pick.appendChild(make('span', 'gap'));
+      pick.appendChild(stepper('DAY', sel.day, (week.days || []).length, function (n) { sel.day = n; again(); },
+        progIsDone(pr, sel.week, sel.day)));
+    }
+
+    /* SKIP THIS DAY: a named walker, on the session that is next, with one after it. */
+    skipDisarm();
+    var at = pr || { week: weeksOf(p)[0], day: 1 };
+    var lastWeek = p.weeks[p.weeks.length - 1];
+    var isLast = at.week === lastWeek.week && at.day >= (lastWeek.days || []).length;
+    show(byId('btnSkipDay'), step === 'progstart' && !!walkerId() &&
+      sel.week === at.week && sel.day === at.day && !isLast);
+
+    var table = byId('psTable');
+    if (table) {
+      var rows = progRows(steps), shown = rows.length > fit ? rows.slice(0, fit - 1) : rows;
+      table.innerHTML = '<div class="tr th"><span class="c1">STEP</span><span class="c2">TIME</span>' +
+        '<span class="c3">SPEED ' + esc(spdUnit().toUpperCase()) + '</span><span class="c4">INCLINE</span></div>' +
+        shown.map(function (r) {
+          return '<div class="tr"><span class="c1"><i class="kd k-' + esc(r.kind) + '"></i>' + esc(r.label) +
+            (r.hr ? ' · ' + esc(r.hr) : '') + '</span><span class="c2">' + esc(r.len) + '</span><span class="c3">' +
+            r.speed + '</span><span class="c4">' + r.grade + '%</span></div>';
+        }).join('') +
+        (shown.length < rows.length ? '<div class="more">and ' + (rows.length - shown.length) + ' more steps</div>' : '');
+    }
+    renderBanner();
+  }
+
+  /* The warning card, and the key line that never switches off. */
+  function renderBanner() {
+    var b = byId('psBanner');
+    if (!b) return;
+    var walker = walkerId();
+    bannerShown = progNeedsBanner(walker);
+    var ok = acked || !bannerShown;
+    b.innerHTML = (bannerShown
+        ? '<div class="kk">EXPERIMENTAL</div><div class="tx">This program changes the belt speed and the incline by itself. ' +
+          'Use caution, and test it first with the safety key clipped on. Hold a rail when it speeds up. ' +
+          'Minus always works. STOP ends it.</div>'
+        : '<div class="kk">BEFORE YOU BEGIN</div>') +
+      '<div class="hz">With a heart strap the program holds your pace in a zone for your level; without one it follows the steps.</div>' +
+      '<div class="ky' + (keyIsOut ? ' out' : '') + '">' + esc(progKeyLine(keyIsOut)) + '</div>' +
+      (bannerShown && !acked ? '<button class="' + btnCls + ' ack" id="psAck">I UNDERSTAND</button>'
+        : bannerShown ? '<div class="ok">Understood. Tap BEGIN when you are ready.</div>' : '') +
+      (why ? '<div class="why">' + esc(why) + '</div>' : '');
+    var a = byId('psAck');
+    if (a) tap(a, function () {
+      acked = true; why = '';
+      progBannerSeen(walker);
+      renderBanner();
+    });
+    if (o.begin) o.begin.classList.toggle('mute', !ok || keyIsOut);
+  }
+
+  /* SKIP THIS DAY asks twice: SURE? for four seconds, then it skips. */
+  function skipDisarm() {
+    skipArmed = false;
+    clearTimeout(skipTimer);
+    var k = byId('btnSkipDay');
+    if (k) { label(k, 'SKIP THIS DAY'); k.classList.remove('red'); }
+  }
+  function skipPress() {
+    var k = byId('btnSkipDay');
+    if (!skipArmed) {
+      skipArmed = true;
+      label(k, 'SURE?');
+      k.classList.add('red');
+      skipTimer = setTimeout(skipDisarm, 4000);
+      return;
+    }
+    skipDisarm();
+    var pr = sel && progSkip(sel.id, sel.level);
+    if (pr) { sel.week = pr.week; sel.day = pr.day; }
+    again();
+  }
+
+  function begin() {
+    why = progBegin(sel, acked || !bannerShown, keyIsOut);
+    renderBanner();
+  }
+
+  /* ---- My progress ------------------------------------------------------- */
+  function sumDisarm() { sumArmed = ''; clearTimeout(sumTimer); }
+
+  function renderSum() {
+    var list = [];
+    try { list = progSummaryList(); } catch (e) { list = []; }
+    var pages = Math.max(1, Math.ceil(list.length / 2));
+    if (sumPage >= pages) sumPage = 0;
+    show(byId('psEmpty'), list.length === 0);
+    var more = byId('btnSumMore');
+    show(more, step === 'progsum' && list.length > 2);
+    label(more, 'MORE ' + (sumPage + 1) + '/' + pages);
+    var box = byId('psums');
+    if (!box) return;
+    box.innerHTML = '';
+    list.slice(sumPage * 2, sumPage * 2 + 2).forEach(function (e) {
+      var key = e.id + '|' + e.level;
+      var where = e.complete ? 'Program complete' : 'Week ' + e.week + ', Day ' + e.day;
+      var c = make('div', (o.sumCard || '') + ' pcard',
+        '<div class="pn">' + esc(e.name) + ' · ' + esc(e.levelName) + '</div>' +
+        '<div class="pst">' + where + ' · ' + e.sessions + (e.sessions === 1 ? ' session' : ' sessions') + ' done</div>' +
+        '<div class="bar">' + progWeekBar(e).map(function (w) {
+          return '<span class="wk">' + w.days.map(function (d) {
+            return '<i class="' + (d.done ? 'on' : d.next ? 'nx' : '') + '"></i>';
+          }).join('') + '</span>';
+        }).join('') + '</div>' +
+        ((e.last || []).length ? '' : '<div class="none">No sessions kept yet.</div>'));
+      var armed = sumArmed === key;
+      var reset = make('button', btnCls + ' reset' + (armed ? ' red' : ''));
+      reset.textContent = armed ? 'SURE?' : 'RESTART PROGRAM';
+      tap(reset, function () {
+        if (sumArmed !== key) {
+          sumArmed = key;
+          clearTimeout(sumTimer);
+          sumTimer = setTimeout(function () { sumDisarm(); if (step === 'progsum') renderSum(); }, 4000);
+        } else {
+          sumDisarm();
+          progReset(e.id, e.level);
+        }
+        renderSum();
+      });
+      c.appendChild(reset);
+      (e.last || []).forEach(function (r) {
+        var t = progRunText(r), row = make('div', 'run',
+          '<div class="rt"><div class="h">' + esc(t.head) + '</div><div class="s">' + esc(t.stats) + '</div></div>');
+        var go = make('button', btnCls + ' again', 'DO THIS<br>ONE AGAIN');
+        tap(go, function () {
+          progRestart(e.id, e.level, r.week, r.day);
+          openAt({ id: e.id, level: e.level, week: r.week, day: r.day });
+        });
+        row.appendChild(go);
+        c.appendChild(row);
+      });
+      box.appendChild(c);
+    });
+  }
+
+  /* ---- steps ------------------------------------------------------------- */
+  function onStep(s) {
+    step = s;
+    show(byId('btnSkipDay'), false);
+    show(byId('btnSumMore'), false);
+    /* My progress is for a walker with a name; a Guest keeps nothing to show. */
+    show(byId('btnMyProgress'), s === 'programs' && !!walkerId());
+    if (o.begin && s !== 'progstart') o.begin.classList.remove('mute');
+    if (s === 'programs') renderList();
+    if (s === 'progstart') { acked = false; why = ''; renderStart(); }
+    if (s === 'progsum') renderSum();
+  }
+
+  function keyOut(out) {
+    out = !!out;
+    if (out === keyIsOut) return;
+    keyIsOut = out;
+    if (step === 'progstart') renderBanner();
+  }
+
+  /* ---- the live strip ----------------------------------------------------
+     Takes the adapted snapshot or the raw one: Original reads the raw. */
+  var stripShown = false;
+  function strip(s) {
+    var a = s && typeof s.program === 'string' ? { program: s.program ? progOf(s) : null } : s;
+    var ps = progStrip(a);
+    var phase = s && (s.phase || String(s.mode || '').toLowerCase());
+    var live = !!ps && (phase === 'active' || phase === 'running');
+    show(byId('psLive'), !!ps && phase !== 'warmup' && phase !== 'cooldown');
+    var resume = byId('progResume');
+    show(resume, live && ps.resume && s.ramping !== 'resuming');
+    if (ps) {
+      var chip = byId('progChip');
+      if (chip) { chip.textContent = ps.chip; show(chip, !!ps.chip); }
+      if (byId('psTitle')) byId('psTitle').innerHTML = '<i class="kd k-' + esc(ps.kind) + '"></i>' + esc(ps.title);
+      if (byId('psBadge')) byId('psBadge').textContent = ps.badge;
+      if (byId('psMeta')) byId('psMeta').innerHTML = esc(ps.meta) +
+        (ps.max ? ' · <span class="' + (ps.over ? 'warnc' : '') + '">' + esc(ps.max) + (ps.over ? ', above the cap' : '') + '</span>' : '') +
+        '<span class="hchip ' + ps.heart.tone + '">' + esc(ps.heart.text) + '</span>';
+      var n = byId('segNext');
+      if (n) {
+        n.textContent = ps.note || ps.next;
+        n.classList.toggle('notice', !ps.note && ps.notice);
+        n.classList.toggle('warn', !!ps.note);
+      }
+    }
+    stripShown = !!ps;
+    return ps;
+  }
+
+  if (byId('btnSkipDay')) tap(byId('btnSkipDay'), skipPress);
+  if (byId('btnMyProgress')) tap(byId('btnMyProgress'), function () { sumPage = 0; sumDisarm(); o.go('progsum'); });
+  if (byId('btnSumMore')) tap(byId('btnSumMore'), function () { sumPage++; sumDisarm(); renderSum(); });
+  if (byId('progResume')) tap(byId('progResume'), function () { global.Stride.resumePlan(); });
+  ['btnSkipDay', 'btnSumMore', 'btnMyProgress', 'progResume', 'psLive'].forEach(function (id) { show(byId(id), false); });
+
+  return {
+    onStep: onStep,
+    offer: function () { return progList().length > 0; },
+    begin: begin,
+    keyOut: keyOut,
+    strip: strip,
+    open: openProgram,
+    openAt: openAt,
+    showing: function () { return stripShown; }
+  };
 }
 
 /* ===========================================================================
@@ -2949,8 +3312,9 @@ global.STRIDE = {
   progressPct: progressPct,   // Fork (ernie/stride), EV6
   signPairs: signPairs,       // Fork (ernie/stride), EV6
   applyUnits: applyUnits,
-  // Fork (ernie/stride), EV9: training programs, Clay only (section 6f)
+  // Fork (ernie/stride), EV9: training programs (section 6f); every theme since EV13
   progHere: progHere,
+  progScreens: progScreens,   // EV13: the program screens for a page that is not Clay (section 6g)
   progList: progList,
   progById: progById,
   progSession: progSession,
@@ -2965,7 +3329,7 @@ global.STRIDE = {
   progKeyLine: progKeyLine,
   progBegin: progBegin,
   progStrip: progStrip,
-  // Fork (ernie/stride), EV10: progress, Clay only (section 6f)
+  // Fork (ernie/stride), EV10: progress (section 6f)
   progProgress: progProgress,
   progSkip: progSkip,
   progIsDone: progIsDone,
@@ -2977,7 +3341,7 @@ global.STRIDE = {
   progRestart: progRestart,
   progRunText: progRunText,
   progWeekBar: progWeekBar,
-  // Fork (ernie/stride), EV12: heart-rate control, Clay only (section 6f)
+  // Fork (ernie/stride), EV12: heart-rate control (section 6f)
   progHeartChip: progHeartChip,
   progHeartLine: progHeartLine,
   durationLabel: durationLabel,

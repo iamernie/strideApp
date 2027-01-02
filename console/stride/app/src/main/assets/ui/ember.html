@@ -3,7 +3,10 @@
 <!-- Modified in the fork ernie/stride (Apache-2.0 §4b): the APPS buttons
      (btnApps on the profile screen, btnAppsLive in the workout bar), bound in
      stride-core.js §6d; and the version line (verLine) on the profile screen.
-     EV7: the SPEED and INCLINE readouts open the quick pick (stride-core.js §6e). -->
+     EV7: the SPEED and INCLINE readouts open the quick pick (stride-core.js §6e).
+     EV13: training programs (stride-core.js §6f, §6g): the Programs card, the
+     list, one session and My progress steps with their keys, and the run strip
+     as a fourth hero. -->
 
 <head>
 <meta charset="utf-8">
@@ -437,6 +440,98 @@ button{font-family:inherit;color:inherit;background:none;border:none;
 .sum .effort{position:absolute;left:240px;top:532px;width:800px;text-align:center}
 .effort b{font-weight:400}
 .effd{color:var(--dim)}
+
+/* ---- training programs (Fork (ernie/stride), EV13) ----------------------------
+   The screens come from stride-core §6g. Here they are hairline boxes on the
+   panel colour like every other setup card, with the amber kept for what is
+   chosen and what is done. The warning is drawn in the alert red as a line,
+   never a field: red as a fill belongs to the safety screen alone. */
+.row2.four{left:60px;width:1160px}
+.row2.four .card{margin-right:24px}
+.row2.four .card .big{font-size:42px}
+.row2.four .card .sub{left:26px;width:calc(100% - 52px)}
+.pwarn{position:absolute;left:60px;top:92px;width:1160px;height:44px;line-height:42px;text-align:center;
+  border:1px solid var(--alert);border-radius:3px;color:#e9a193;font-size:16px;letter-spacing:.02em;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 20px}
+#progs{position:absolute;left:60px;top:156px;width:1160px;display:flex;flex-wrap:wrap}
+#progs .card{flex:0 0 370px;height:226px;margin:0 25px 20px 0;text-align:left}
+#progs .card:nth-child(3n){margin-right:0}
+#progs .nm{position:absolute;left:26px;right:24px;top:24px;font-size:26px;font-weight:300;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#progs .bl{position:absolute;left:26px;right:24px;top:64px;font-size:15px;line-height:1.45;color:var(--dim)}
+#progs .lv{position:absolute;left:26px;right:24px;top:116px;height:28px;font-size:13px;letter-spacing:.08em;line-height:26px;white-space:nowrap;overflow:hidden}
+#progs .lv span{display:inline-block;height:28px;padding:0 10px;margin-right:6px;border:1px solid var(--line);border-radius:14px;color:var(--dim)}
+#progs .wk{position:absolute;left:26px;right:24px;top:156px;font-size:16px;color:var(--accent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#progs .mx{position:absolute;left:26px;right:24px;bottom:20px;font-size:14px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint)}
+.pbtn{display:inline-block;height:56px;padding:0 18px;margin-right:8px;font-size:16px;letter-spacing:.12em;color:var(--dim);white-space:nowrap}
+.pbtn.on{border-color:var(--accent);background:#191410;color:var(--accent)}
+.pbtn.sq{width:56px;padding:0;font-size:26px;font-weight:200}
+.pbtn.red,.foot.red{border-color:var(--alert);color:var(--alert)}
+.foot.mute{opacity:.4}
+#psName{position:absolute;left:0;top:50px;width:1280px;text-align:center;font-size:40px;font-weight:200}
+#psSum{position:absolute;left:0;top:104px;width:1280px;text-align:center;font-size:17px;color:var(--dim)}
+#psPick{position:absolute;left:60px;top:138px;width:1160px;display:flex;justify-content:center;align-items:center}
+#psPick .wd{height:56px;line-height:56px;padding:0 10px 0 4px;font-size:15px;letter-spacing:.16em;color:var(--ink);white-space:nowrap}
+#psPick .dn{color:var(--accent);margin-left:8px}
+#psPick .gap{width:28px}
+#psBanner{position:absolute;left:60px;top:218px;width:440px;padding:20px 24px 22px;border:1px solid var(--alert);border-left:3px solid var(--alert);
+  border-radius:3px;background:var(--panel)}
+#psBanner .kk{font-size:13px;letter-spacing:.26em;color:var(--alert)}
+#psBanner .tx{margin-top:10px;font-size:16px;line-height:1.45}
+#psBanner .hz{margin-top:10px;font-size:14px;line-height:1.45;color:var(--dim)}
+#psBanner .ky{margin-top:12px;font-size:15px;color:var(--accent)}
+#psBanner .ky.out{color:var(--alert)}
+#psBanner .ack{display:block;width:100%;margin:16px 0 0;height:64px;font-size:17px;letter-spacing:.2em;color:var(--accent);border-color:var(--accent)}
+#psBanner .ok{margin-top:14px;font-size:15px;color:var(--accent)}
+#psBanner .why{margin-top:12px;font-size:15px;color:var(--alert)}
+#psTable{position:absolute;left:530px;top:218px;width:690px;padding:12px 22px;border:1px solid var(--line);border-radius:3px;background:var(--panel);font-size:15px}
+#psTable .tr{display:flex;height:22px;line-height:22px;white-space:nowrap}
+#psTable .th{font-size:11px;letter-spacing:.24em;color:var(--dim);height:26px}
+#psTable .c1{flex:1;overflow:hidden;text-overflow:ellipsis}
+#psTable .c2{width:86px;text-align:right}
+#psTable .c3{width:120px;text-align:right}
+#psTable .c4{width:84px;text-align:right}
+#psTable .more{margin-top:4px;font-size:13px;color:var(--dim)}
+.kd{display:inline-block;width:9px;height:9px;margin-right:10px;border-radius:5px;background:var(--faint)}
+.kd.k-work{background:var(--accent)}
+.kd.k-rest{background:var(--dim)}
+#psums{position:absolute;left:60px;top:94px;width:1160px;height:540px;display:flex}
+.pcard{position:relative;flex:0 0 568px;height:540px;margin-right:24px;padding:20px 24px;overflow:hidden;text-align:left}
+.pcard:last-child{margin-right:0}
+.pcard .pn{padding-right:220px;font-size:24px;line-height:32px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pcard .pst{padding-right:220px;margin-top:4px;font-size:15px;color:var(--accent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pcard .reset{position:absolute;right:20px;top:18px;width:200px;height:56px;margin:0;font-size:13px;letter-spacing:.14em}
+.pcard .bar{margin-top:14px;height:24px;white-space:nowrap;overflow:hidden}
+.pcard .bar .wk{display:inline-block;margin-right:8px;vertical-align:top}
+.pcard .bar i{display:inline-block;width:10px;height:20px;margin-right:2px;background:var(--line)}
+.pcard .bar i.on{background:var(--accent)}
+.pcard .bar i.nx{background:none;border:1px solid var(--accent)}
+.pcard .run{display:flex;align-items:center;height:62px;border-top:1px solid var(--hair)}
+.pcard .run .rt{flex:1;min-width:0}
+.pcard .run .h{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pcard .run .s{font-size:13px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pcard .run .again{width:140px;height:50px;margin:0 0 0 10px;font-size:11px;line-height:15px;letter-spacing:.14em}
+.pcard .none{margin-top:18px;font-size:15px;color:var(--faint)}
+#psEmpty{position:absolute;left:240px;top:320px;width:800px;text-align:center;font-size:21px;line-height:1.5;color:var(--dim)}
+/* The run: the strip takes the hero, the way a program counts time and not laps. */
+#psLive{position:absolute;left:352px;top:142px;width:576px;height:268px;text-align:center;padding-top:16px}
+#psBadge{font-size:14px;letter-spacing:.26em;color:var(--accent)}
+#psTitle{margin-top:12px;font-size:44px;font-weight:200;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#psTitle .kd{width:16px;height:16px;border-radius:8px;margin-right:16px;vertical-align:5px}
+#psMeta{margin-top:10px;font-size:15px;letter-spacing:.06em;color:var(--dim);white-space:nowrap}
+#psMeta .warnc{color:var(--alert)}
+#segNext{margin-top:10px;font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#segNext.notice{color:var(--accent)}
+#segNext.warn{color:var(--alert)}
+.hchip{display:inline-block;height:24px;line-height:22px;padding:0 10px;margin-left:10px;border:1px solid currentColor;border-radius:12px;font-size:13px;letter-spacing:.08em;vertical-align:1px}
+.hchip.ease{color:var(--accent)}
+.hchip.give{color:#c9b79c}
+.hchip.in{color:var(--ink)}
+.hchip.out{color:var(--alert)}
+.hchip.off{color:var(--faint)}
+#progResume{display:inline-block;width:300px;height:60px;margin-top:20px;border:1px solid var(--accent);border-radius:30px;background:#1a1510;
+  font-size:16px;letter-spacing:.2em;color:var(--accent)}
+#progResume.down{background:#241c14}
+#progChip{display:inline-block;height:26px;line-height:26px;padding:0 10px;margin-right:12px;border-radius:13px;background:var(--accent);color:#140c05;font-size:14px;letter-spacing:.04em}
 </style>
 </head>
 <body>
@@ -464,7 +559,30 @@ button{font-family:inherit;color:inherit;background:none;border:none;
         <span class="big">Guided</span><span class="sub">A shape of hills, and a voice to go with it.</span></button>
       <button class="card gone" id="pickRoutes">
         <span class="big">My routes</span><span class="sub">Real hills. Yours, or a friend's by code.</span></button>
+      <!-- Fork (ernie/stride), EV13: training programs; shown by refreshControl() when there are any. -->
+      <button class="card gone" id="pickPrograms">
+        <span class="big">Programs</span><span class="sub">Weeks of sessions. It sets the speed and the hills.</span></button>
     </div>
+  </div>
+
+  <!-- Fork (ernie/stride), EV13: the program list, one session before BEGIN,
+       and My progress. Filled by STRIDE.progScreens (stride-core §6g). -->
+  <div class="step gone" id="stPrograms">
+    <div class="cap" style="position:absolute;left:60px;top:56px">WHICH PROGRAM</div>
+    <div class="pwarn">Experimental. A program changes the belt speed and the incline by itself. Keep the safety key clipped on.</div>
+    <div id="progs"></div>
+  </div>
+  <div class="step gone" id="stProgStart">
+    <div id="psName"></div>
+    <div id="psSum"></div>
+    <div id="psPick"></div>
+    <div id="psBanner"></div>
+    <div id="psTable"></div>
+  </div>
+  <div class="step gone" id="stProgSum">
+    <div class="cap" style="position:absolute;left:60px;top:56px">MY PROGRESS</div>
+    <div id="psums"></div>
+    <div id="psEmpty">Nothing here yet. Finish a program session, or walk five minutes of one, and it shows here.</div>
   </div>
 
   <div class="step gone" id="stPlan">
@@ -476,6 +594,10 @@ button{font-family:inherit;color:inherit;background:none;border:none;
 
   <button class="foot left gone" id="btnBack">BACK</button>
     <button class="foot right gone" id="btnBegin">BEGIN</button>
+  <!-- Fork (ernie/stride), EV13: the program steps' own keys; stride-core §6g shows and hides them. -->
+  <button class="foot" id="btnSkipDay" style="left:280px;width:260px">SKIP THIS DAY</button>
+  <button class="foot" id="btnSumMore" style="left:280px">MORE</button>
+  <button class="foot right" id="btnMyProgress" style="width:280px">MY PROGRESS</button>
 </div>
 
 <!-- ===================== 05–09 · LIVE ================================== -->
@@ -552,6 +674,15 @@ button{font-family:inherit;color:inherit;background:none;border:none;
       <div class="mid" id="ftMid">&mdash;</div>
       <div class="end" id="ftEnd">&mdash;</div>
     </div>
+  </div>
+
+  <!-- Fork (ernie/stride), EV13: hero D · a program's strip -->
+  <div id="psLive">
+    <div id="psBadge"></div>
+    <div id="psTitle"></div>
+    <div id="psMeta"></div>
+    <div id="segNext"></div>
+    <button id="progResume"><span id="progChip"></span>RESUME PLAN</button>
   </div>
 
   <!-- hero C · warm-up and cool-down -->
@@ -726,19 +857,32 @@ function drawProfile(){
 }
 
 /* ---- setup flow ---------------------------------------------------------- */
-const STEPS = {profile:'stProfile', control:'stControl', plan:'stPlan'};
+const STEPS = {profile:'stProfile', control:'stControl', plan:'stPlan',
+  programs:'stPrograms', progstart:'stProgStart', progsum:'stProgSum'};   // Fork (ernie/stride), EV13
 
 const flow = STRIDE.flow((step, f) => {
   Object.keys(STEPS).forEach(k => $(STEPS[k]).classList.toggle('gone', k !== step));
   $('btnBack').classList.toggle('gone', step === 'profile');
   // BEGIN only exists on the plan step; every other step commits by
-  // tapping the thing you chose.
-  $('btnBegin').classList.toggle('gone', step !== 'plan');
+  // tapping the thing you chose. EV13: and a program's start screen, where
+  // it waits for the warning.
+  $('btnBegin').classList.toggle('gone', step !== 'plan' && step !== 'progstart');
+  prog.onStep(step);   // Fork (ernie/stride), EV13
   STRIDE.routeBar(step === 'plan' && flow.pickingRoute(), renderPlan, flow.clearRoute);
   // The routes card only exists when there are routes, and they can arrive
   // over MQTT while this screen is open — so it is decided on arrival at the
   // step, not once at load.
   if (step === 'control') refreshControl();
+});
+
+/* Fork (ernie/stride), EV13: the program screens, filled by stride-core §6g
+   with this page's card and key shapes. Made after the flow, whose first
+   step change has not happened yet; `prog` is only read from then on. */
+const prog = STRIDE.progScreens({
+  go: step => flow.go(step),
+  walker: () => flow.profile,
+  btn: 'card pbtn', card: 'card', sumCard: 'card',
+  begin: $('btnBegin'), fit: 15,
 });
 
 /* Read from Settings, never written here. A name offered on this picker
@@ -839,6 +983,12 @@ function refreshControl() {
   $('pickRoutes').classList.toggle('gone', !flow.canRoute());
   $('controlAsk').textContent = flow.canRoute()
     ? 'On your own, a plan, or one of yours?' : 'On your own, or with a plan?';
+  /* Fork (ernie/stride), EV13: a fourth card when there are programs to
+     offer. Asked on every arrival, so switching them off in Settings hides it. */
+  const progs = prog.offer();
+  $('pickPrograms').classList.toggle('gone', !progs);
+  $('stControl').querySelector('.row2').classList.toggle('four', progs && flow.canRoute());
+  if (progs) $('controlAsk').textContent = flow.canRoute() ? 'How shall we work out?' : 'On your own, a plan, or a program?';
 }
 
 renderPlan();
@@ -854,7 +1004,8 @@ tap($('suggest'), () => { if (suggestKph > 0) Stride.setSpeed(suggestKph); });
 /* Tapping a plan used to arm the belt immediately, so choosing a shape and
    then a duration was impossible — the walk had already started. Selection
    and starting are separate now. */
-tap($('btnBegin'), () => flow.commit());
+tap($('btnBegin'), () => flow.step === 'progstart' ? prog.begin() : flow.commit());   // Fork (ernie/stride), EV13
+tap($('pickPrograms'), () => flow.setControl('programs'));                             // Fork (ernie/stride), EV13
 
 /* ---- settings ------------------------------------------------------------ */
 function buildUis(){
@@ -1002,6 +1153,8 @@ window.render = function(raw){
   /* The safety key preempts every screen and routes to none of them. Clearing
      it puts you back exactly where you were with the session intact. */
   $('safety').classList.toggle('on', s.safetyKey === 'out');
+  // Fork (ernie/stride), EV13: before the welcome returns, so a program's start screen hears about the key.
+  prog.keyOut(s.safetyKey === 'out');
 
   if (screen === 'welcome'){ showScreen('scSetup'); shownPhase = s.phase; return; }
   if (screen === 'summary'){ showScreen('scSummary'); renderSummary(s); shownPhase = s.phase; return; }
@@ -1082,8 +1235,10 @@ window.render = function(raw){
     }
   }
 
-  /* One hero at a time. */
-  const hero = timed ? 'heroWarm' : guided ? 'heroPath' : 'heroLaps';
+  /* One hero at a time. Fork (ernie/stride), EV13: a program's strip is a
+     fourth, in the lap track's place; a program counts time, not laps. */
+  const ps = prog.strip(s);
+  const hero = timed ? 'heroWarm' : guided ? 'heroPath' : ps ? '' : 'heroLaps';
   ['heroLaps','heroPath','heroWarm'].forEach(h => $(h).classList.toggle('on', h === hero));
 
   if (hero === 'heroLaps') renderLaps(s);

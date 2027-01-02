@@ -2,6 +2,23 @@
 
 The fork's own record. Every build that reaches the treadmill gets an entry here, in the same commit that bumps `strideEvVersion` in `console/stride/gradle.properties`. Upstream's own releases stay in `RELEASE_NOTES.md`; this file lists only what the fork adds or changes on top of them. Scheme: the upstream version, then `-EV<n>`; `n` goes up by one per console build.
 
+## 1.0.3-EV13 (2027-01-01)
+
+Base: upstream 1.0.3 (keranm/strideApp) plus the FitPro 2 cold-start fix. On top of EV12. Owner: "It should be for all themes and everyone should have their own information. The exception is guests."
+
+### Added
+- Training programs on the Original, Ember, Cluster, Daylight, Pacer and Vista interfaces, the same as on Clay, so every interface has them: a Programs card on the control step, the program list with its warning strip, the start screen (levels, WEEK and DAY with done marks, the next session, the warning card with the heart-strap line and the key line, I UNDERSTAND, the step table, SKIP THIS DAY, BEGIN held until the warning is read and the key is in), the strip during the run (step, program line with the top speed and the heart chip, the plan line with the zone, NEXT and the notices, RESUME PLAN with the percent), and My progress with RESTART PROGRAM, DO THIS ONE AGAIN and MORE. Each drawn in that interface's own colours and shapes.
+- Progress and history stay per walker on every interface; a Guest keeps nothing and sees no MY PROGRESS.
+- The shared program screens live in one place (`progScreens` in stride-core.js), filled by a fixed set of ids and classes; each interface adds only its own markup and styles.
+- Daylight: the program screens are sheets of card with the green for what is chosen and done, and the run strip is a card in the title's place over plain hills.
+- Pacer: the program screens are slabs and pills in lime, and the run strip is a slab across the hero band with RESUME PLAN at its right-hand end.
+- Vista: programs are keys like the other choices, what is read sits on the glass the live panels use, and the run strip is glass in the segment's place over the sky.
+
+### Changed
+- Programs are no longer limited to Clay: only the Settings switch `programs_on` turns them off.
+- Daylight, Pacer and Vista: the control step's row widens to take the Programs card, only when there are programs to offer.
+- The desktop preview's demo program shows on every interface.
+
 ## 1.0.3-EV12 (2027-01-01)
 
 Base: upstream 1.0.3 (keranm/strideApp) plus the FitPro 2 cold-start fix. On top of EV11; the program screens are still on the Clay interface only.
