@@ -4,7 +4,9 @@
      (btnApps) on the profile screen, bound in stride-core.js §6d; and the version line (verLine) on the profile screen.
      The workout bar is re-spaced to fit APPS (btnAppsLive).
      EV6: the route sign shows icons (slope + grade, flag + progress).
-     EV7: the SPEED and INCLINE readouts open the quick pick (stride-core.js §6e). -->
+     EV7: the SPEED and INCLINE readouts open the quick pick (stride-core.js §6e).
+     EV9: training programs (stride-core.js §6f): the Programs tile, the program list
+     and start screen with the warning, the run strip in #seg, and RESUME PLAN. -->
 
 <head>
 <meta charset="utf-8">
@@ -169,6 +171,60 @@ button{font-family:inherit;font-weight:700;color:inherit;background:none;border:
 .few .shapes .nm{right:100px;font-size:20px;letter-spacing:-.02em;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:normal}
 .few .shapes .bl{top:106px;font-size:17px;line-height:1.25}
 
+/* ---- training programs (Fork (ernie/stride), EV9) ---------------------------
+   A fourth card on the control step, the list, and the start screen. The warning
+   wears the board-trouble strip's colours, Clay's own caution; the full safety
+   overlay still sits over all of it. */
+.row2.four{left:24px;width:1232px}
+.row2.four .slab{max-width:302px;padding:0 20px}
+.row2.four .art img{width:196px}
+.row2.four .nm{font-size:32px}
+.row2.four .bl{font-size:17px}
+.row2 .art img.medal{width:auto;height:150px}
+.pwarn{position:absolute;left:90px;top:104px;width:1100px;height:46px;border-radius:23px;background:#f2c46d;border:2px solid #a96a0c;
+  color:#3c2503;font-size:19px;line-height:42px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 24px}
+.progs{position:absolute;left:24px;top:166px;width:1232px;display:flex;flex-wrap:wrap}
+.progs .slab{flex:0 0 406px;height:240px;margin:0 7px 8px 0;text-align:left}
+.progs .slab:nth-child(3n){margin-right:0}
+.progs .nm{position:absolute;left:32px;right:28px;top:28px;font-size:27px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.progs .bl{position:absolute;left:32px;right:28px;top:68px;font-size:17px;font-weight:500;line-height:1.3}
+.progs .lv{position:absolute;left:32px;right:28px;top:136px;font-size:16px;line-height:30px;white-space:nowrap;overflow:hidden}
+.progs .lv span{display:inline-block;height:30px;padding:0 12px;margin-right:6px;border-radius:15px;background:rgba(29,47,58,.12)}
+.progs .pick .lv span{background:rgba(255,255,255,.16)}
+.progs .mx{position:absolute;left:32px;right:28px;bottom:30px;font-size:19px;color:var(--ocean)}
+.psPick{position:absolute;left:24px;top:132px;width:1232px;display:flex;justify-content:center}
+.psPick .slab{height:64px;padding:0 20px;margin-right:6px;font-size:21px;line-height:64px;white-space:nowrap}
+.psPick .slab.sq{width:64px;padding:0;font-size:30px}
+.psPick .gap{width:30px}
+.psPick .wd{height:64px;line-height:64px;padding:0 12px 0 6px;font-size:21px;white-space:nowrap}
+.pbanner{position:absolute;left:24px;top:212px;width:460px;min-height:200px;padding:20px 26px 22px;border-radius:30px;background:#f2c46d;
+  border:3px solid #a96a0c;color:#3c2503;box-shadow:0 10px 20px rgba(29,47,58,.2)}
+.pbanner .kk{font-size:18px;letter-spacing:.14em}
+.pbanner .tx{margin-top:8px;font-size:19px;font-weight:500;line-height:1.35}
+.pbanner .ky{margin-top:12px;font-size:19px;line-height:1.35}
+.pbanner .ky.out{color:#b3322e}
+.pbanner .slab{margin-top:16px;width:100%;height:76px;font-size:24px;letter-spacing:.04em}
+.pbanner .ok{margin-top:14px;font-size:18px;font-weight:500}
+.pbanner .why{margin-top:12px;font-size:18px;color:#b3322e}
+.ptable{position:absolute;left:504px;top:212px;width:752px;padding:12px 22px;border-radius:30px;background:var(--card);
+  box-shadow:0 10px 20px rgba(29,47,58,.2);font-size:18px;font-weight:500}
+.ptable .tr{display:flex;height:23px;line-height:23px;white-space:nowrap}
+.ptable .th{font-size:13px;letter-spacing:.08em;color:var(--dim);font-weight:700;height:24px}
+.ptable .c1{flex:1;overflow:hidden;text-overflow:ellipsis}
+.ptable .c2{width:96px;text-align:right}
+.ptable .c3{width:130px;text-align:right}
+.ptable .c4{width:84px;text-align:right}
+.ptable .more{margin-top:2px;font-size:16px;color:var(--dim)}
+/* A dot in the step's colour: warm-up and cool-down sea, work coral, rest ocean. */
+.kd{display:inline-block;width:14px;height:14px;margin-right:10px;border-radius:7px;background:#74b3a5}
+.kd.k-work{background:#e4625d}
+.kd.k-rest{background:#2d6489}
+.mid .big .kd{width:22px;height:22px;border-radius:11px;margin-right:14px;vertical-align:2px}
+#segNext{margin-top:2px}
+#segNext.notice{color:var(--coral)}
+#segNext.warn,.mid .warnc{color:#a96a0c}
+.try .chip{display:inline-block;height:34px;line-height:34px;padding:0 10px;margin-right:10px;border-radius:17px;background:var(--coral);color:var(--light);font-size:19px}
+
 /* ===================== live ============================================== */
 .top{position:absolute;top:18px;font-size:24px;line-height:36px}
 #heart{display:inline-block;width:38px;height:34px;margin-right:10px;vertical-align:top;background:url(clay/heart.webp) 0 0/38px 34px no-repeat;
@@ -315,7 +371,25 @@ button{font-family:inherit;font-weight:700;color:inherit;background:none;border:
         <span class="nm">My routes</span><span class="bl">Real hills. Yours, or a friend's by code.</span></button>
       <button class="slab" id="pickGuided"><span class="art"><img src="clay/pick-hills.webp" alt=""></span>
         <span class="nm">Guided</span><span class="bl">Pick a length and a shape. The hills are handled for you.</span></button>
+      <!-- Fork (ernie/stride), EV9: training programs; shown by refreshControl() when there are any. -->
+      <button class="slab gone" id="pickPrograms"><span class="art"><img class="medal" src="clay/medal.webp" alt=""></span>
+        <span class="nm">Programs</span><span class="bl">Weeks of sessions. It sets the speed and the hills.</span></button>
     </div>
+  </div>
+
+  <!-- Fork (ernie/stride), EV9: the program list, then one session before BEGIN. -->
+  <div class="step gone" id="stPrograms">
+    <div class="greet" style="top:34px;font-size:46px">Which program?</div>
+    <div class="pwarn">Experimental. A program changes the belt speed and the incline by itself. Keep the safety key clipped on.</div>
+    <div class="progs" id="progs"></div>
+  </div>
+
+  <div class="step gone" id="stProgStart">
+    <div class="greet" id="psName" style="top:30px;font-size:46px"></div>
+    <div class="ask" id="psSum" style="top:90px;font-size:22px"></div>
+    <div class="psPick" id="psPick"></div>
+    <div class="pbanner" id="psBanner"></div>
+    <div class="ptable" id="psTable"></div>
   </div>
 
   <div class="step gone" id="stPlan">
@@ -340,8 +414,10 @@ button{font-family:inherit;font-weight:700;color:inherit;background:none;border:
   <div class="gauge" style="left:964px"><div class="k">SPEED</div>
     <div class="v"><span class="clay" id="speed"></span><small data-u="speed">km/h</small></div></div>
   <button class="key go try off" id="suggest"></button>
+  <!-- Fork (ernie/stride), EV9: in the suggestion's place, which a program never uses. -->
+  <button class="key go try off" id="progResume"><span class="chip" id="progChip"></span>RESUME PLAN</button>
 
-  <div class="mid" id="seg"><div class="big" id="segName">&mdash;</div><div class="sub" id="segMeta">&mdash;</div></div>
+  <div class="mid" id="seg"><div class="big" id="segName">&mdash;</div><div class="sub" id="segMeta">&mdash;</div><div class="sub gone" id="segNext"></div></div>
   <div class="mid" id="hero"><div class="clay" id="heroClock"></div><div class="sub" id="heroNote"></div></div>
   <div class="stats" id="liveStats">
     <div class="stat"><div class="k" id="firstK">TIME</div><div class="v" id="first">0:00</div></div>
@@ -713,13 +789,18 @@ window.plan = function(p) {
 redo.push(() => { if (planHill) { landscape(); miniature($('sumLand'), planGround, SEA, CORAL); } });
 
 /* ---- setup --------------------------------------------------------------- */
-const STEPS = {profile:'stProfile', control:'stControl', plan:'stPlan'};
+const STEPS = {profile:'stProfile', control:'stControl', plan:'stPlan',
+  programs:'stPrograms', progstart:'stProgStart'};   // Fork (ernie/stride), EV9
 const flow = STRIDE.flow((step, f) => {
   Object.keys(STEPS).forEach(k => $(STEPS[k]).classList.toggle('gone', k !== step));
   $('btnBack').classList.toggle('gone', step === 'profile');
   // BEGIN only exists on the plan step; every other step commits by
-  // tapping the thing you chose.
-  $('btnBegin').classList.toggle('gone', step !== 'plan');
+  // tapping the thing you chose. Fork (ernie/stride), EV9: and on a
+  // program's start screen, where it waits for the warning.
+  $('btnBegin').classList.toggle('gone', step !== 'plan' && step !== 'progstart');
+  $('btnBegin').classList.remove('mute');
+  if (step === 'programs') renderPrograms();
+  if (step === 'progstart') { progAcked = false; progWhy = ''; renderProgStart(); }
   STRIDE.routeBar(step === 'plan' && flow.pickingRoute(), renderPlan, flow.clearRoute);
   // The routes card only exists when there are routes, and they can arrive
   // over MQTT while this screen is open — so it is decided on arrival at the
@@ -812,6 +893,118 @@ function refreshControl() {
   $('pickRoutes').classList.toggle('gone', !flow.canRoute());
   $('controlAsk').textContent =
     flow.canRoute() ? 'On your own, guided, or one of yours?' : 'On your own, or guided?';
+  /* Fork (ernie/stride), EV9: a fourth card when there are programs to offer.
+     Asked on every arrival, so switching them off in Settings hides it. */
+  const progs = STRIDE.progList().length > 0;
+  $('pickPrograms').classList.toggle('gone', !progs);
+  $('stControl').querySelector('.row2').classList.toggle('four', progs && flow.canRoute());
+  if (progs) $('controlAsk').textContent = flow.canRoute() ? 'How shall we work out?' : 'On your own, guided, or a program?';
+}
+
+/* ---- training programs (Fork (ernie/stride), EV9) -------------------------
+   The list, then one session: level, week and day, the steps, and the
+   warning. BEGIN waits for I UNDERSTAND and for the safety key. */
+let progAcked = false, progWhy = '', progKeyOut = false, progBannerShown = true;
+
+function renderPrograms() {
+  $('progs').innerHTML = '';
+  STRIDE.progList().forEach(p => {
+    const b = document.createElement('button');
+    b.className = 'slab';
+    b.innerHTML = '<span class="nm">' + STRIDE.esc(p.name) + '</span>' +
+      '<span class="bl">' + STRIDE.esc(STRIDE.progBlurb(p)) + '</span>' +
+      '<span class="lv">' + (p.levels || []).map(l => '<span>' + STRIDE.esc(l.name) + '</span>').join('') + '</span>' +
+      '<span class="mx">' + STRIDE.esc(STRIDE.progMaxText(p.maxKph)) + '</span>';
+    tap(b, () => flow.setProgram(p));
+    $('progs').appendChild(b);
+  });
+}
+
+/* A stepper pair, "− WEEK 2 OF 9 +", inside the pick row. */
+function progStepper(label, value, max, set) {
+  const frag = document.createDocumentFragment();
+  const minus = document.createElement('button'), plus = document.createElement('button'), mid = document.createElement('span');
+  minus.className = plus.className = 'slab sq';
+  minus.innerHTML = '&minus;'; plus.textContent = '+';
+  mid.className = 'wd';
+  mid.textContent = label + ' ' + value + ' of ' + max;
+  tap(minus, () => { if (value > 1) set(value - 1); });
+  tap(plus,  () => { if (value < max) set(value + 1); });
+  [minus, mid, plus].forEach(e => frag.appendChild(e));
+  return frag;
+}
+
+function renderProgStart() {
+  const sel = flow.program, p = sel && STRIDE.progById(sel.id);
+  if (!p) return;
+  const week = (p.weeks || []).filter(w => w.week === sel.week)[0] || p.weeks[0];
+  sel.week = week.week;
+  sel.day = Math.min(sel.day, week.days.length);
+  const steps = STRIDE.progSession(sel);
+  $('psName').textContent = p.name;
+  $('psSum').textContent = STRIDE.progSummary(steps);
+
+  /* Level, week, day. Changing any of them is a different session, so the warning is asked again. */
+  const pick = $('psPick');
+  pick.innerHTML = '';
+  const again = () => { progAcked = false; progWhy = ''; renderProgStart(); };
+  (p.levels || []).forEach(l => {
+    const b = document.createElement('button');
+    b.className = 'slab' + (l.id === sel.level ? ' pick' : '');
+    b.textContent = l.name;
+    tap(b, () => { sel.level = l.id; again(); });
+    pick.appendChild(b);
+  });
+  const gap = () => { const g = document.createElement('span'); g.className = 'gap'; pick.appendChild(g); };
+  const weeks = p.weeks.map(w => w.week);
+  if (weeks.length > 1) {
+    gap();
+    pick.appendChild(progStepper('WEEK', weeks.indexOf(sel.week) + 1, weeks.length,
+      n => { sel.week = weeks[n - 1]; sel.day = 1; again(); }));
+  }
+  gap();
+  pick.appendChild(progStepper('DAY', sel.day, week.days.length, n => { sel.day = n; again(); }));
+
+  /* The steps, as many as fit, every number in the walker's unit. */
+  const rows = STRIDE.progRows(steps), FIT = 18, shown = rows.length > FIT ? rows.slice(0, FIT - 1) : rows;
+  $('psTable').innerHTML = '<div class="tr th"><span class="c1">STEP</span><span class="c2">TIME</span>' +
+    '<span class="c3">SPEED ' + STRIDE.esc(STRIDE.spdUnit().toUpperCase()) + '</span><span class="c4">INCLINE</span></div>' +
+    shown.map(r => '<div class="tr"><span class="c1"><i class="kd k-' + STRIDE.esc(r.kind) + '"></i>' + STRIDE.esc(r.label) +
+      (r.hr ? ' · ' + STRIDE.esc(r.hr) : '') + '</span><span class="c2">' + STRIDE.esc(r.len) + '</span><span class="c3">' +
+      r.speed + '</span><span class="c4">' + r.grade + '%</span></div>').join('') +
+    (shown.length < rows.length ? '<div class="more">and ' + (rows.length - shown.length) + ' more steps</div>' : '');
+  renderProgBanner();
+}
+
+/* The warning, and the key line that never switches off. Redrawn when the
+   key is pulled or clipped back while this screen is up. */
+function renderProgBanner() {
+  const walker = STRIDE.progWalkerId(flow.profile);
+  progBannerShown = STRIDE.progNeedsBanner(walker);
+  /* Shown once and read, or not asked for at all: the banner's answer is yes. */
+  const acked = progAcked || !progBannerShown;
+  const b = $('psBanner');
+  b.innerHTML = (progBannerShown
+      ? '<div class="kk">EXPERIMENTAL</div><div class="tx">This program changes the belt speed and the incline by itself. ' +
+        'Use caution, and test it first with the safety key clipped on. Hold a rail when it speeds up. ' +
+        'Minus always works. STOP ends it.</div>'
+      : '<div class="kk">BEFORE YOU BEGIN</div>') +
+    '<div class="ky' + (progKeyOut ? ' out' : '') + '">' + STRIDE.esc(STRIDE.progKeyLine(progKeyOut)) + '</div>' +
+    (progBannerShown && !progAcked ? '<button class="slab" id="psAck">I UNDERSTAND</button>'
+      : progBannerShown ? '<div class="ok">Understood. Tap BEGIN when you are ready.</div>' : '') +
+    (progWhy ? '<div class="why">' + STRIDE.esc(progWhy) + '</div>' : '');
+  const ack = $('psAck');
+  if (ack) tap(ack, () => {
+    progAcked = true; progWhy = '';
+    STRIDE.progBannerSeen(walker);
+    renderProgBanner();
+  });
+  $('btnBegin').classList.toggle('mute', !acked || progKeyOut);
+}
+
+function beginProgram() {
+  progWhy = STRIDE.progBegin(flow.program, progAcked || !progBannerShown, progKeyOut);
+  renderProgBanner();
 }
 
 renderPlan();
@@ -827,7 +1020,9 @@ tap($('suggest'), () => { if (suggestKph > 0) Stride.setSpeed(suggestKph); });
 /* Tapping a plan used to arm the belt immediately, so choosing a shape and
    then a duration was impossible — the walk had already started. Selection
    and starting are separate now. */
-tap($('btnBegin'), () => flow.commit());
+tap($('btnBegin'), () => flow.step === 'progstart' ? beginProgram() : flow.commit());   // Fork (ernie/stride), EV9
+tap($('pickPrograms'), () => flow.setControl('programs'));                              // Fork (ernie/stride), EV9
+tap($('progResume'), () => Stride.resumePlan());                                        // Fork (ernie/stride), EV9
 
 /* ---- settings ------------------------------------------------------------ */
 /* The settings screen is shared by every interface — see
@@ -952,6 +1147,13 @@ window.render = function(raw) {
   odometer(s);
 
   $('safety').classList.toggle('on', s.safetyKey === 'out');
+  /* Fork (ernie/stride), EV9: a program's start screen shows the key line and
+     holds BEGIN while the key is out, so it hears about the key here, before
+     the welcome screen returns early. */
+  if ((s.safetyKey === 'out') !== progKeyOut) {
+    progKeyOut = s.safetyKey === 'out';
+    if (flow.step === 'progstart') renderProgBanner();
+  }
   const bn = $('boardNote');
   bn.classList.toggle('on', s.board !== 'ok');
   bn.classList.toggle('quiet', s.board === 'quiet');
@@ -981,10 +1183,16 @@ window.render = function(raw) {
     : s.ramping === 'resuming' ? 'RESUMING'
     : 'WORKING OUT';
   $('badge').classList.toggle('calm', s.phase !== 'active');
+  /* Fork (ernie/stride), EV9: a program's strip, or null on every other walk. */
+  const ps = STRIDE.progStrip(s);
+  if (ps && s.phase === 'active' && s.ramping !== 'resuming') $('badge').textContent = ps.badge;
+  const resumable = !!ps && ps.resume && s.phase === 'active';
+  $('progResume').classList.toggle('off', !resumable);
+  if (resumable) { $('progChip').textContent = ps.chip; $('progChip').style.display = ps.chip ? '' : 'none'; }
 
   clay($('speed'), STRIDE.spd(s.belt.speed), 100, 'ocean');
   clay($('incline'), s.belt.incline.toFixed(1), 100, 'ocean');
-  $('inclineNote').textContent = !guided ? 'target ' + s.targets.incline.toFixed(1) + ' · yours'
+  $('inclineNote').textContent = !guided && !ps ? 'target ' + s.targets.incline.toFixed(1) + ' · yours'
     : 'target ' + s.targets.incline.toFixed(1) + (s.targets.inclineAuto ? ' · auto' : ' · yours for now');
   const suggesting = guided && !timed && s.targets.suggest > 0;
   suggestKph = suggesting ? s.targets.suggest : 0;
@@ -1011,15 +1219,16 @@ window.render = function(raw) {
 
   /* The clay clock is the time left while easing in or out, and the time so far
      on a manual workout. On a plan the stretch you are in has the room. */
-  const clock = timed || !planned;
+  const clock = timed || (!planned && !ps);   // Fork (ernie/stride), EV9: a program's strip has the room
   $('hero').style.display = clock ? '' : 'none';
   $('seg').style.display = clock ? 'none' : '';
+  $('segNext').classList.toggle('gone', !ps);
   if (clock) {
     clay($('heroClock'), mmss(timed ? s.phaseLeft : s.session.elapsed), 80, timed ? 'coral' : 'ocean');
     $('heroNote').textContent = s.phase === 'cooldown' ? 'Easing off, then the belt stops'
       : s.phase === 'warmup' ? (s.plan.name ? planName + ' starts when this reaches zero' : 'Then it is all yours') : '';
   }
-  const laps = !planned && !timed;
+  const laps = !planned && !timed && !ps;   // Fork (ernie/stride), EV9: a program counts time
   $('firstK').textContent = laps ? 'LAPS' : 'TIME';
   $('first').textContent = laps ? s.session.laps : mmss(s.session.elapsed);
 
@@ -1042,6 +1251,18 @@ window.render = function(raw) {
     $('infield').style.display = s.phase === 'warmup' ? 'none' : '';
     clay($('lapNo'), s.session.laps + 1, 88, 'cream');
     $('lapLeft').innerHTML = Math.round(400 - s.session.lapFraction * 400) + ' m<br>to the line';
+  }
+  /* Fork (ernie/stride), EV9: the program strip, in the segment readout's place.
+     The step and its time left, where it sits in the session with the max
+     speed, and the plan now, or NEXT in coral for the 15 seconds before it. */
+  if (ps && !timed) {
+    $('segName').innerHTML = '<i class="kd k-' + STRIDE.esc(ps.kind) + '"></i>' + STRIDE.esc(ps.title);
+    $('segMeta').innerHTML = STRIDE.esc(ps.meta) +
+      (ps.max ? ' · <span class="' + (ps.over ? 'warnc' : '') + '">' + STRIDE.esc(ps.max) + (ps.over ? ', above the cap' : '') + '</span>' : '');
+    const line = ps.note || ps.next;
+    $('segNext').textContent = line;
+    $('segNext').classList.toggle('notice', !ps.note && ps.notice);
+    $('segNext').classList.toggle('warn', !!ps.note);
   }
 
   $('paused').classList.toggle('on', s.phase === 'paused');

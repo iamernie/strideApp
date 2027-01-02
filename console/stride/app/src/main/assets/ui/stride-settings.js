@@ -25,7 +25,8 @@
    2027-01-01: the Apps section (which installed apps the Apps panel offers),
    present only when there is an app to list. EV4: Display → Card position,
    the floating workout HUD's corner. EV8: Display → keep the speakers live
-   (speaker_live, the amp hiss). Marked "Fork (ernie/stride)".
+   (speaker_live, the amp hiss). EV9: Treadmill → Training programs
+   (programs_on, program_banner_every). Marked "Fork (ernie/stride)".
    =========================================================================== */
 (function (global) {
   'use strict';
@@ -933,6 +934,18 @@
       'How long one lap is before the ground repeats. Nothing ends an open circuit but you.',
       stepper('open_lap_min', S.open_lap_min || 20, 5, 45, 5, 'min')));
     sc.appendChild(g3);
+
+    /* Fork (ernie/stride), EV9: training programs, which set the belt speed
+       and incline by themselves. For now they appear on the Clay interface
+       only. Off hides the Programs card; Kotlin refuses to start one too. */
+    var gp = group('Training programs');
+    gp.appendChild(row('Training programs',
+      'Weeks of sessions that set the speed and the incline for you. Clay interface only for now.',
+      toggle('programs_on', S.programs_on !== false)));
+    gp.appendChild(row('Show the program warning every session',
+      'Off shows it once for each person. The safety key line always shows.',
+      toggle('program_banner_every', S.program_banner_every !== false)));
+    sc.appendChild(gp);
 
     var g4 = group('Reported by the board');
     var lim = { minGrade: 0, maxGrade: 0, minKph: 0, maxKph: 0 };

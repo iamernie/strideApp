@@ -37,8 +37,9 @@ import org.json.JSONObject
  *
  * Modified in the fork ernie/stride (Apache-2.0 §4b): `hidden_apps`, the apps
  * kept off the Apps panel, `hud_corner`, the floating HUD's corner, and (EV8)
- * `speaker_live`, the speaker keep-alive (SpeakerKeepAlive), marked
- * "Fork (ernie/stride)".
+ * `speaker_live`, the speaker keep-alive (SpeakerKeepAlive), and (EV9)
+ * `programs_on` and `program_banner_every` for training programs and the
+ * walker's `max_kph`, marked "Fork (ernie/stride)".
  */
 class Settings(context: Context) {
 
@@ -107,6 +108,12 @@ class Settings(context: Context) {
         /** Play silence while the display is off in a workout, so the amp does not hiss. */
         const val SPEAKER_LIVE = "speaker_live"
 
+        // --- training programs (Fork (ernie/stride), EV9) ---
+        /** The kill switch: off, no program can be listed or started. */
+        const val PROGRAMS_ON = "programs_on"
+        /** The warning banner before every program session. Read by the page. */
+        const val PROGRAM_BANNER_EVERY = "program_banner_every"
+
         /**
          * How fast a guided walk may move the deck, as three named presets
          * rather than two millisecond fields.
@@ -163,6 +170,8 @@ class Settings(context: Context) {
          * Apple Health, and is never asked for on the console.
          */
         val weightKg: Double = 0.0,
+        /** Fork (ernie/stride), EV9: this walker's top speed in a program, km/h, or 0 for not set. */
+        val maxKph: Double = 0.0,
     ) {
         fun json(): JSONObject = JSONObject()
             .put("id", id).put("name", name)
@@ -170,6 +179,7 @@ class Settings(context: Context) {
             .put("ha_person", haPerson)
             .put("age", age)
             .put("weight_kg", weightKg)
+            .put("max_kph", maxKph)   // Fork (ernie/stride), EV9
 
         /**
          * Maximum heart rate, or 0 if unknown.
@@ -253,6 +263,8 @@ class Settings(context: Context) {
                     // is the same as declining to say — see Person.age.
                     age = o.optInt("age", 0),
                     weightKg = o.optDouble("weight_kg", 0.0).takeIf { !it.isNaN() } ?: 0.0,
+                    // Fork (ernie/stride), EV9: absent for everyone so far, which is "not set".
+                    maxKph = o.optDouble("max_kph", 0.0).takeIf { !it.isNaN() && it > 0.0 } ?: 0.0,
                 )
             }
         } catch (e: Exception) {
@@ -453,6 +465,13 @@ class Settings(context: Context) {
     /** Settings → Display; on unless turned off. Read on every snapshot. */
     fun speakerLive(): Boolean = prefs.getBoolean(SPEAKER_LIVE, true)
 
+    // --- training programs (Fork (ernie/stride), EV9) -----------------------------
+
+    /** On unless turned off. Checked wherever a program is listed or started. */
+    fun programsOn(): Boolean = prefs.getBoolean(PROGRAMS_ON, true)
+    /** On unless turned off. No native behaviour: the page decides when the banner shows. */
+    fun programBannerEvery(): Boolean = prefs.getBoolean(PROGRAM_BANNER_EVERY, true)
+
     // --- the whole thing, for the settings screen ------------------------------
 
     /**
@@ -504,6 +523,8 @@ class Settings(context: Context) {
         .put(HIDDEN_APPS, JSONArray(hiddenApps()))   // Fork (ernie/stride)
         .put(HUD_CORNER, hudCorner())                // Fork (ernie/stride)
         .put(SPEAKER_LIVE, speakerLive())            // Fork (ernie/stride), EV8
+        .put(PROGRAMS_ON, programsOn())              // Fork (ernie/stride), EV9
+        .put(PROGRAM_BANNER_EVERY, programBannerEvery())   // Fork (ernie/stride), EV9
 
     /**
      * Save one value, typed by what the key expects rather than by what
@@ -516,7 +537,8 @@ class Settings(context: Context) {
         when (key) {
             ALLOW_GUEST, HA_ENABLED, MQTT_TLS, COACH_ON, COACH_REMOTE,
             COACH_MILESTONES, CLOCK_24, KEEP_AWAKE, PHONE_LINK,
-            SPEAKER_LIVE ->   // Fork (ernie/stride), EV8
+            SPEAKER_LIVE,     // Fork (ernie/stride), EV8
+            PROGRAMS_ON, PROGRAM_BANNER_EVERY ->   // Fork (ernie/stride), EV9
                 e.putBoolean(key, value == "true" || value == "1")
 
             MQTT_PORT, WARMUP_MIN, COOLDOWN_MIN, OPEN_LAP_MIN, SLEEP_MIN ->

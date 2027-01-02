@@ -2,6 +2,25 @@
 
 The fork's own record. Every build that reaches the treadmill gets an entry here, in the same commit that bumps `strideEvVersion` in `console/stride/gradle.properties`. Upstream's own releases stay in `RELEASE_NOTES.md`; this file lists only what the fork adds or changes on top of them. Scheme: the upstream version, then `-EV<n>`; `n` goes up by one per console build.
 
+## 1.0.3-EV9 (2027-01-01)
+
+Base: upstream 1.0.3 (keranm/strideApp) plus the FitPro 2 cold-start fix. The program screens are on the Clay interface only; the other six come later.
+
+### Added
+- Training programs that set the belt speed and the incline by themselves. A program has levels, weeks and days; each session is a list of steps by time or by distance. Speed changes only at a step boundary, rises at 0.5 km/h per second and falls at 1.0, and a stopped belt first goes to the board minimum. The incline follows each step at the Settings rate, and a hand on INCLINE takes it until the next step. Nothing is written while the safety key is out. The last step ends the workout. Pause holds the program clock; COOL DOWN hands over to the cool-down and the program waits.
+- Six built-in programs: Couch to 5K, 10K builder, Hill walk, Steady 30, First steps and Speed walk (`assets/programs/builtin.json`). Every pace is between 4.8 and 11.5 km/h and every grade between 0 and 12 %.
+- Scale factor: slowing down by hand sets the rest of the program to that share of its speed, measured from the step's own speed (10 to 9 km/h is 90 %, then 8 is 80 %), never below 50 %. Speeding up raises it, up to 100 %; a speed above the program is kept until the step ends. Incline is never scaled. RESUME PLAN clears the factor and climbs back at 0.5 km/h per second.
+- Max speed in a program: the lowest of the board's maximum, the program's, the level's and the walker's (`max_kph` on the walker, not set by default). SPEED presses stop there. The treadmill's own speed keys can still go above it, and STRIDE follows them rather than pulling the belt down.
+- A 15-second notice before each step change, with the next step's speed and incline, in the state sent to the page.
+- Kill switch: Settings key `programs_on`, on by default. Off, no program can be listed or started.
+- Clay: a Programs card beside Casual, My routes and Guided, shown when there are programs. It opens a list of the programs: name, a line on weeks, days, session length and levels, the level names, and the top speed.
+- Clay: a start screen for one session: level, week and day, the time, top speed and top incline, and a table of the steps (time or distance, speed, incline, and a heart-rate range where the step has one).
+- Clay: the warning before the belt moves. BEGIN stays off until I UNDERSTAND is tapped, and while the safety key is out, when the key line says so. The list carries a one-line version of the warning.
+- Clay: during a program, the readout at the top shows the step and its time or distance left, the step number, the max speed (in the warning colour when the belt is above it), and the plan's speed and incline. For the 15 seconds before a change it shows NEXT in coral, with the next speed and incline and the seconds left. Slowed by hand, a percent chip and RESUME PLAN appear under SPEED. The badge reads WEEK and DAY.
+- Clay: the speed presets stop at the program's max speed.
+- Every program speed on screen is in the unit chosen in Settings, mph to one decimal.
+- Settings → Treadmill → Training programs: "Training programs" on or off (`programs_on`), and "Show the program warning every session" (`program_banner_every`). With the second one off, each person sees the warning once, on that console.
+
 ## 1.0.3-EV8 (2027-01-01)
 
 Base: upstream 1.0.3 (keranm/strideApp) plus the FitPro 2 cold-start fix.

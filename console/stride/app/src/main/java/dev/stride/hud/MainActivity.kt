@@ -39,7 +39,10 @@ import kotlin.concurrent.thread
  * starting a Guest session (see PhysicalStart), and (EV7) the fan level
  * following the FitPro 2 board's report in readFan() and fan() (see FanSync),
  * and (EV8) the speaker keep-alive checked in push() and on screen off/on (see
- * SpeakerKeepAlive). Each change is marked
+ * SpeakerKeepAlive), and (EV9) training programs that set the belt speed and
+ * incline: the built-ins loaded from assets, the bridge calls, programStep() in
+ * the write chain, programTick() beside planTick, and the program cap in
+ * speed() and setSpeed() (see Program, ProgramEngine). Each change is marked
  * "Fork (ernie/stride)".
  */
 class MainActivity : Activity() {
@@ -1194,6 +1197,79 @@ class MainActivity : Activity() {
             repaint()
         }
 
+        // --- training programs (Fork (ernie/stride), EV9) -------------------
+
+        /** The programs on offer, as a list for the picker. Empty while `programs_on` is off. */
+        @JavascriptInterface fun programs(): String =
+            if (cfg.programsOn()) programsJson() else "[]"
+
+        /** One session's steps, km/h and percent. Empty while `programs_on` is off. */
+        @JavascriptInterface fun programSession(id: String, level: String, week: Int, day: Int): String =
+            if (cfg.programsOn()) programSessionJson(id, level, week, day) else "[]"
+
+        /**
+         * Start one session of a program. Unlike a guided walk this one sets
+         * the belt speed itself, so it needs [acked], the walker's answer to
+         * the warning banner, as well as the key in. Straight to ACTIVE like a
+         * guided walk: the program has its own warm-up. False when refused.
+         */
+        @JavascriptInterface fun chooseProgram(id: String, level: String, week: Int, day: Int,
+                                               acked: Boolean): Boolean {
+            if (!cfg.programsOn()) { Log.w(TAG, "program refused: programs are off"); return false }
+            if (!acked) { Log.w(TAG, "program refused: banner not acknowledged"); return false }
+            if (dmk || refuseStart()) return false
+            val p = programs.firstOrNull { it.id == id }
+            val lv = p?.level(level)
+            val steps = p?.session(level, week, day)
+            if (p == null || lv == null || steps == null) {
+                Log.w(TAG, "no such program session: $id $level week $week day $day")
+                return false
+            }
+            KeepAliveService.ensureChannel(this@MainActivity)
+            clearPlan()
+            workout = WORKOUT
+            resetSession()
+            prepareCoachForSession()
+            val cap = ProgramEngine.capOf(maxKph, p.maxKph, lv.maxKph, cfg.person(walker)?.maxKph ?: 0.0)
+            prog = ProgramEngine(p.name, p.id, lv.id, week, day, steps, cap, minKph)
+            inclineAuto = true
+            lastInclineMoveAt = 0L
+            session = Session.ACTIVE
+            activeSince = SystemClock.elapsedRealtime()
+            phaseEndsAt = 0L
+            targetKph = 0.0
+            targetGrade = 0.0
+            // No resume ramp: the engine climbs from the board minimum at its own rate.
+            rampTo = 0.0
+            rampReason = ""
+            pendingWrite = mapOf(
+                FitPro.Field.GRADE to 0.0,
+                FitPro.Field.WORKOUT_MODE to FitPro.Mode.RUNNING.toDouble(),
+            )
+            Log.i(TAG, "program: ${p.name}, ${lv.name}, week $week day $day, " +
+                    "${steps.size} steps, cap ${"%.1f".format(cap)} km/h")
+            repaint()
+            return true
+        }
+
+        /** RESUME PLAN: drop the scale factor and climb back to the program speed. */
+        @JavascriptInterface fun resumePlan() {
+            val e = prog ?: return
+            if (session != Session.ACTIVE) return
+            e.resumePlan()
+            Log.i(TAG, "program: resume plan, back to ${"%.1f".format(e.goalKph())} km/h")
+            repaint()
+        }
+
+        /** Leave the program and keep walking as a casual walk, at the speed and incline it has now. */
+        @JavascriptInterface fun stopProgram() {
+            val e = prog ?: return
+            prog = null
+            inclineAuto = false
+            Log.i(TAG, "program: ${e.programName} left at step ${e.index + 1}/${e.steps.size}")
+            repaint()
+        }
+
         /** Straight to the workout proper, keeping whatever pace is set. */
         @JavascriptInterface fun skipWarmup() {
             if (session != Session.WARMUP) return
@@ -1398,7 +1474,9 @@ class MainActivity : Activity() {
             next = if (next < minKph) {
                 if (delta > 0 || session == Session.COOLDOWN) minKph else 0.0
             } else next
+            val was = targetKph
             targetKph = next.coerceIn(0.0, maxKph)
+            programPress(was)   // Fork (ernie/stride), EV9
             cool?.adopt(targetKph, SystemClock.elapsedRealtime())
             pendingWrite = mapOf(FitPro.Field.KPH to targetKph)
         }
@@ -1417,7 +1495,9 @@ class MainActivity : Activity() {
         @JavascriptInterface fun setSpeed(kph: Double) {
             if (!Session.isMoving(session) || dmk) return
             rampTo = 0.0; rampReason = ""   // as with any manual change
+            val was = targetKph
             targetKph = if (kph < minKph) 0.0 else kph.coerceIn(0.0, maxKph)
+            programPress(was)   // Fork (ernie/stride), EV9
             cool?.adopt(targetKph, SystemClock.elapsedRealtime())
             pendingWrite = mapOf(FitPro.Field.KPH to targetKph)
             Log.i(TAG, "pace: took the suggestion, ${"%.1f".format(targetKph)} km/h")
@@ -2066,6 +2146,22 @@ class MainActivity : Activity() {
      * fetched at the moment somebody is standing on the belt choosing it.
      */
     private val routes by lazy { Routes(this) }
+
+    // Fork (ernie/stride), EV9: training programs (Program, ProgramEngine).
+    /** The built-in programs, read once. A bad entry is logged and left out, never fatal. */
+    private val programs: List<Program> by lazy {
+        try {
+            val loaded = Program.parseAll(assets.open("programs/builtin.json").bufferedReader().use { it.readText() })
+            loaded.errors.forEach { Log.w(TAG, "programs: $it") }
+            Log.i(TAG, "programs: ${loaded.programs.size} built-in")
+            loaded.programs
+        } catch (e: Exception) {
+            Log.w(TAG, "programs: cannot read the built-ins (${e.message})")
+            emptyList()
+        }
+    }
+    /** The program session being walked, or null. Set at start, cleared in resetSession. */
+    @Volatile private var prog: ProgramEngine? = null
 
     /** Every walk this console has recorded — see History. */
     private val history by lazy { History(this) }
@@ -2902,7 +2998,7 @@ class MainActivity : Activity() {
         phaseEndsAt = if (warmupLeft > 0L) SystemClock.elapsedRealtime() + warmupLeft else 0L
         rampTo = coolFromKph
         rampReason = "resuming"
-        inclineAuto = planSteps.isNotEmpty()
+        inclineAuto = planSteps.isNotEmpty() || prog != null   // Fork (ernie/stride), EV9
         // The closing line may already be written. It would describe a workout
         // that has since carried on.
         summaryLine = ""
@@ -2989,6 +3085,7 @@ class MainActivity : Activity() {
         cool = null
         coolHeldMs = 0L
         planHeldSec = 0.0
+        prog = null   // Fork (ernie/stride), EV9: every new session starts without a program
         earned = emptyList()
         sessionStartedAt = System.currentTimeMillis()
         sessionStartedUptime = SystemClock.elapsedRealtime()
@@ -3668,7 +3765,9 @@ class MainActivity : Activity() {
                 ?: enforceStopped(beltStillKph())
                 ?: enforceLevel(lastActualGrade)
                 ?: enforceFanOff()
-                ?: queued ?: decelStep() ?: rampStep() ?: coolStep() ?: idleStep()
+                ?: queued ?: decelStep() ?: rampStep()
+                ?: programStep()   // Fork (ernie/stride), EV9
+                ?: coolStep() ?: idleStep()
 
             if (writes != null) lastWriteMs = SystemClock.elapsedRealtime()
             if (StopOrder.starts(writes)) startSentAt = SystemClock.elapsedRealtime()
@@ -4134,8 +4233,11 @@ class MainActivity : Activity() {
         } else if (Session.isMoving(session)) {
             // A route is ground, not a timetable — see routeTick.
             if (route != null) routeTick(sessionDistance) else planTick(elapsedNow - planHeldSec)
+            programTick(elapsedNow - planHeldSec)   // Fork (ernie/stride), EV9
         }
         val step = currentStep()
+        val pe = prog   // Fork (ernie/stride), EV9
+        val pn = pe?.notice(targetKph)
 
         return Snapshot(
             speed = speed,
@@ -4213,7 +4315,133 @@ class MainActivity : Activity() {
             } else 0.0,
             inclineAuto = inclineAuto,
             boardLocked = boardLocked,
+            // Fork (ernie/stride), EV9: the program, if one is running. Empty otherwise.
+            program = pe?.programName ?: "",
+            programId = pe?.programId ?: "",
+            programLevel = pe?.levelId ?: "",
+            programWeek = pe?.week ?: 0,
+            programDay = pe?.day ?: 0,
+            programStep = if (pe != null) (pe.index + 1).coerceAtMost(pe.steps.size) else 0,
+            programSteps = pe?.steps?.size ?: 0,
+            stepKind = pe?.step?.kind?.key ?: "",
+            stepLabel = pe?.step?.label ?: "",
+            stepLeft = pe?.left() ?: 0.0,
+            stepLeftIsDistance = pe?.step?.byDistance ?: false,
+            stepKph = pe?.goalKph() ?: 0.0,
+            stepGrade = pe?.grade() ?: 0.0,
+            nextStepKind = pe?.next?.kind?.key ?: "",
+            nextStepLabel = pe?.next?.label ?: "",
+            nextKph = pe?.nextKph() ?: 0.0,
+            nextGrade = pe?.next?.grade ?: 0.0,
+            nextIn = pe?.takeIf { it.next != null }?.secondsLeft(targetKph)
+                ?.takeIf { it < 86_400.0 } ?: -1.0,
+            notice = pn != null,
+            scalePct = pe?.scalePct ?: 100,
+            capKph = pe?.cap ?: 0.0,
+            overCap = pe != null && pe.cap > 0.0 && targetKph > pe.cap + 0.05,
+            programStopped = pe?.stoppedByHand ?: false,
+            programBanner = cfg.programBannerEvery(),
         )
+    }
+
+    // --- training programs (Fork (ernie/stride), EV9) -----------------------------
+
+    /**
+     * Move the program along the clock and the ground, and drive the deck to
+     * the step's grade. The speed is not set here: that is [programStep], in
+     * the write chain, so stops and the safety nets outrank it.
+     */
+    private fun programTick(sec: Double) {
+        val e = prog ?: return
+        if (session != Session.ACTIVE) return
+        when (e.tick(sec, sessionDistance)) {
+            ProgramEngine.Tick.DONE -> {
+                if (!stopping) {
+                    Log.i(TAG, "program: ${e.programName} complete, winding the belt down")
+                    requestFinish()
+                }
+                return
+            }
+            ProgramEngine.Tick.NEXT -> {
+                // A new step hands the deck back, as a new segment does on a guided walk.
+                inclineAuto = true
+                val s = e.step
+                Log.i(TAG, "program: step ${e.index + 1}/${e.steps.size} ${s?.kind?.key} " +
+                        "${"%.1f".format(e.goalKph())} km/h ${"%.1f".format(e.grade())}% (scale ${e.scalePct}%)")
+            }
+            ProgramEngine.Tick.SAME -> {}
+        }
+        // Once per boundary; the Coach voice picks this up in a later pass.
+        e.takeNotice(targetKph)?.let {
+            Log.i(TAG, "program: next ${it.kind.key} ${"%.1f".format(it.kph)} km/h " +
+                    "${"%.1f".format(it.grade)}% in ${"%.0f".format(it.inSec)}s")
+        }
+        driveIncline(e.grade())
+    }
+
+    /**
+     * A press on SPEED during a program: held to the program's cap, and told
+     * to the engine as a change by hand so it can set the scale. [was] is the
+     * speed before the press. In a cool-down the engine stands still, so only
+     * the cap applies there.
+     */
+    private fun programPress(was: Double) {
+        val e = prog ?: return
+        targetKph = ProgramEngine.clampPress(targetKph, was, e.cap)
+        if (session == Session.ACTIVE) e.manual(targetKph)
+    }
+
+    /** One step of the program's speed, or null. After the resume ramp, before the cool-down. */
+    private fun programStep(): Map<FitPro.Field, Double>? {
+        val e = prog ?: return null
+        if (session != Session.ACTIVE || rampTo > 0.0 || stopping) return null
+        val next = e.speedStep(targetKph, SystemClock.elapsedRealtime(), dmk) ?: return null
+        targetKph = next
+        return mapOf(FitPro.Field.KPH to next)
+    }
+
+    /** The built-ins, without their steps: enough for a list. */
+    private fun programsJson(): String {
+        val out = JSONArray()
+        for (p in programs) {
+            val levels = JSONArray()
+            p.levels.forEach {
+                levels.put(JSONObject().put("id", it.id).put("name", it.name).put("maxKph", it.maxKph))
+            }
+            val weeks = JSONArray()
+            for (w in p.weeks) {
+                // Length per day on the first level: time steps do not depend on
+                // the level, and a distance step is listed in metres beside it.
+                val days = JSONArray()
+                for (d in 1..w.sessions.size) {
+                    val steps = p.session(p.levels.first().id, w.week, d) ?: continue
+                    days.put(JSONObject()
+                        .put("sec", steps.sumOf { it.sec })
+                        .put("m", steps.sumOf { it.metres })
+                        .put("steps", steps.size))
+                }
+                weeks.put(JSONObject().put("week", w.week).put("days", days))
+            }
+            out.put(JSONObject()
+                .put("id", p.id).put("name", p.name).put("version", p.version)
+                .put("maxKph", p.maxKph).put("builtin", true)
+                .put("levels", levels).put("weeks", weeks))
+        }
+        return out.toString()
+    }
+
+    /** One session's steps, for the preview and the sparkline. Empty array if there is no such session. */
+    private fun programSessionJson(id: String, level: String, week: Int, day: Int): String {
+        val steps = programs.firstOrNull { it.id == id }?.session(level, week, day) ?: return "[]"
+        val out = JSONArray()
+        for (s in steps) {
+            out.put(JSONObject()
+                .put("kind", s.kind.key).put("label", s.label)
+                .put("sec", s.sec).put("m", s.metres)
+                .put("kph", s.kph).put("grade", s.grade)
+                .put("hrLo", s.hrLo).put("hrHi", s.hrHi))
+        }
+        return out.toString()
     }
 
     /** Everything the HUD needs to draw the path ahead. Sent once per plan. */

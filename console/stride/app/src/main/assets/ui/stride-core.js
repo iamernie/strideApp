@@ -30,7 +30,10 @@
    signPairs(), the icons and progress on the route sign (Clay, Vista).
    EV7: section 6e, quickPick(), the SPEED / INCLINE preset panel, plus one
    marked line in adapt() that lets it see the targets. EV8: whole-number
-   speed presets, and a "now" line when no preset is the target.
+   speed presets, and a "now" line when no preset is the target. EV9:
+   section 6f, training programs on Clay (the list, the start screen, the
+   warning, the run strip), with marked lines in mi(), adapt(), flow(), the
+   desktop stub and qpOpen() (the program's cap on the speed presets).
    =========================================================================== */
 (function (global) {
 'use strict';
@@ -615,6 +618,10 @@ function adapt(raw) {
     phaseTotal: raw.phaseTotal || 120,
     ramping:   raw.ramping || '',
 
+    /* Fork (ernie/stride), EV9: the training program, or null. Kotlin sends
+       these fields only while a program runs, so every other walk reads null. */
+    program:   raw.program ? progOf(raw) : null,
+
     raw: raw
   };
 }
@@ -888,6 +895,7 @@ function flow(onStep) {
     setControl: function (c) {
       f.control = c;
       if (c === 'casual') return f.commit();
+      if (c === 'programs') return f.go('programs');   // Fork (ernie/stride), EV9: see section 6f
       // Either picker is entered clean, so a route chosen and backed out of
       // cannot arm the belt when a shape is picked afterwards.
       f.route = null;
@@ -950,7 +958,18 @@ function flow(onStep) {
       return f;
     },
 
+    /* Fork (ernie/stride), EV9: the program picked on Clay's list, and the
+       level, week and day chosen before BEGIN. Week and day are chosen by hand
+       until progress is kept. */
+    program: null,
+    setProgram: function (p) {
+      f.program = { id: p.id, level: (p.levels[0] || {}).id || '', week: 1, day: 1 };
+      return f.go('progstart');
+    },
+
     back: function () {
+      if (f.step === 'progstart') return f.go('programs');   // Fork (ernie/stride), EV9
+      if (f.step === 'programs')  return f.go('control');    // Fork (ernie/stride), EV9
       if (f.step === 'plan')    return f.go('control');
       if (f.step === 'control') return f.go('profile');
       return f;
@@ -1385,6 +1404,7 @@ var M_PER_MI = 1609.344;
 var KM_PER_MI = 1.609344;
 var unitsAt = 0, unitsMi = false, warmKph = 2, sleepMin = 5, redCools = true;
 var boardLim = { minKph: 0, maxKph: 19, minGrade: -3, maxGrade: 12 };
+var progCfgOn = true, progCfgEvery = true;   // Fork (ernie/stride), EV9: see section 6f
 function mi() {
   var now = Date.now();
   if (now - unitsAt > 1000) {
@@ -1395,6 +1415,8 @@ function mi() {
       warmKph = cfg.warmup_kph > 0 ? cfg.warmup_kph : 2;
       sleepMin = cfg.sleep_min > 0 ? cfg.sleep_min : 5;
       redCools = cfg.red_button !== 'stop';
+      progCfgOn = cfg.programs_on !== false;               // Fork (ernie/stride), EV9
+      progCfgEvery = cfg.program_banner_every !== false;   // Fork (ernie/stride), EV9
     }
     catch (e) { /* no bridge (a browser): stay metric, 2 km/h, 5 min sleep */ }
     try {
@@ -1597,6 +1619,26 @@ function stub() {
                    [1600,2100,-2],[2100,2500,-3],[2500,3030,0]] }
     ]);
   };
+  /* Fork (ernie/stride), EV9: one program on the desktop, so Clay's picker,
+     start screen and banner can be reviewed in a browser. Same shape as
+     Stride.programs() and Stride.programSession() on the console. */
+  s.programs = function () {
+    return JSON.stringify([{ id: 'hills', name: 'Hill walk', version: 1, maxKph: 7, builtin: true,
+      levels: [{ id: 'beginner', name: 'Beginner', maxKph: 6 }, { id: 'advanced', name: 'Advanced', maxKph: 7 }],
+      weeks: [{ week: 1, days: [{ sec: 1800, m: 0, steps: 12 }, { sec: 1800, m: 0, steps: 12 }, { sec: 1800, m: 0, steps: 12 }] },
+              { week: 2, days: [{ sec: 2100, m: 0, steps: 14 }, { sec: 2100, m: 0, steps: 14 }, { sec: 2100, m: 0, steps: 14 }] }] }]);
+  };
+  s.programSession = function () {
+    var out = [{ kind: 'warmup', label: 'Warm-up', sec: 300, m: 0, kph: 4.8, grade: 0, hrLo: 0, hrHi: 0 }];
+    for (var i = 0; i < 5; i++) out.push(
+      { kind: 'work', label: 'Work', sec: 120, m: 0, kph: 5, grade: 3, hrLo: 0, hrHi: 0 },
+      { kind: 'rest', label: 'Rest', sec: 120, m: 0, kph: 5, grade: 0, hrLo: 0, hrHi: 0 });
+    out.push({ kind: 'cooldown', label: 'Cool-down', sec: 300, m: 0, kph: 4.8, grade: 0, hrLo: 0, hrHi: 0 });
+    return JSON.stringify(out);
+  };
+  s.chooseProgram = function () { console.log('Stride.chooseProgram', [].slice.call(arguments)); return true; };
+  s.resumePlan = function () { console.log('Stride.resumePlan'); };
+  s.stopProgram = function () { console.log('Stride.stopProgram'); };
   global.Stride = s;
   return true;
 }
@@ -2133,7 +2175,7 @@ function qpOutside(e) {
 function qpOpen(anchor, kind) {
   if (!qpRaw || !global.Stride || !qpAllowed(kind, qpRaw.mode)) return;
   var miles = mi();
-  var list = quickPresets(kind, limits(), kind === 'speed' && miles);
+  var list = quickPresets(kind, progLimits(qpRaw, limits()), kind === 'speed' && miles);   // Fork (ernie/stride), EV9: the cap
   var cur = qpCurrent(kind);
   var pal = appsPalette();
   if (!qpEl) {
@@ -2208,6 +2250,240 @@ function quickPick(el, kind) {
   if (!el) return el;
   el.style.touchAction = 'manipulation';
   return tap(el, function () { qpOpen(el, kind); });
+}
+
+/* ===========================================================================
+   6f. TRAINING PROGRAMS  (Fork, ernie/stride, EV9)
+   ---------------------------------------------------------------------------
+   A program sets the belt speed and the incline by itself (ProgramEngine.kt).
+   The page only lists the programs, shows a session before it starts, asks
+   for the warning to be read, and draws the strip during the run. Clay only,
+   for now (owner: "Only on the clay theme"): progHere() is false on every
+   other interface, so nothing here draws there, and the one shared hook that
+   is not gated by theme, the quick-pick cap, only acts on a snapshot that
+   carries program fields, which only a Clay start can produce.
+
+   Every speed arrives in km/h and leaves through spd(), so a walker in miles
+   sees miles. Grades and times are as everywhere else.
+   =========================================================================== */
+
+/** True on Clay, with the bridge able to list programs and `programs_on` on. */
+function progHere() {
+  if (!global.Stride || typeof global.Stride.programs !== 'function') return false;
+  var clay = currentUi() === 'clay' || /clay\.html$/.test((global.location && global.location.pathname) || '');
+  mi();
+  return clay && progCfgOn;
+}
+
+/** The programs on offer, or [] (not Clay, switched off, or nothing to list). */
+function progList() {
+  if (!progHere()) return [];
+  try {
+    var l = JSON.parse(global.Stride.programs() || '[]');
+    return Array.isArray(l) ? l : [];
+  } catch (e) { return []; }
+}
+
+function progById(id) {
+  var l = progList();
+  for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i];
+  return null;
+}
+
+/** One session's steps, km/h and percent, or []. */
+function progSession(sel) {
+  if (!sel || typeof global.Stride.programSession !== 'function') return [];
+  try {
+    var l = JSON.parse(global.Stride.programSession(sel.id, sel.level, sel.week, sel.day) || '[]');
+    return Array.isArray(l) ? l : [];
+  } catch (e) { return []; }
+}
+
+/** The most days any week has: "3 days a week". */
+function progDays(p) {
+  return (p.weeks || []).reduce(function (n, w) { return Math.max(n, (w.days || []).length); }, 0);
+}
+
+/**
+ * One line for the picker, from the program's own shape: how many weeks, how
+ * many days, how many levels, and how long a timed session runs. No new data,
+ * so a program added later describes itself the same way.
+ */
+function progBlurb(p) {
+  var w = (p.weeks || []).length, d = progDays(p), n = (p.levels || []).length, lo = 1e9, hi = 0;
+  (p.weeks || []).forEach(function (wk) {
+    (wk.days || []).forEach(function (day) {
+      if (day.m > 0 || !(day.sec > 0)) return;   // a distance session has no fixed time
+      lo = Math.min(lo, day.sec); hi = Math.max(hi, day.sec);
+    });
+  });
+  var when = w === 1 ? d + ' sessions, repeating' : w + ' weeks, ' + d + ' days a week';
+  var mins = hi > 0 ? (Math.round(lo / 60) === Math.round(hi / 60) ? Math.round(hi / 60) + ' min'
+    : Math.round(lo / 60) + ' to ' + Math.round(hi / 60) + ' min') : '';
+  return when + (mins ? ', ' + mins : '') + '. ' + (n === 1 ? 'One level.' : n + ' levels.');
+}
+
+/** "up to 10 km/h", or "" when the program sets no top speed. */
+function progMaxText(kph) {
+  return kph > 0 ? 'up to ' + String(+spd(kph)) + ' ' + spdUnit() : '';
+}
+
+/** A distance for the table and the strip: metres under a kilometre, else km or mi. */
+function progDist(m) {
+  if (mi()) return miles(m) + ' mi';
+  return m >= 1000 ? (m / 1000).toFixed(2) + ' km' : Math.round(m || 0) + ' m';
+}
+
+/** A heart-rate range as text, or "" when the step has none. Shown only: nothing controls it yet. */
+function progHr(lo, hi) {
+  return lo > 0 && hi > 0 ? 'heart ' + Math.round(lo * 100) + ' to ' + Math.round(hi * 100) + '% of max' : '';
+}
+
+/** The start screen's table, one row per step, every number already in the walker's unit. */
+function progRows(steps) {
+  return (steps || []).map(function (s) {
+    return { kind: s.kind, label: s.label || '', len: s.m > 0 ? progDist(s.m) : mmss(s.sec),
+             speed: spd(s.kph), grade: (s.grade || 0).toFixed(1), hr: progHr(s.hrLo, s.hrHi) };
+  });
+}
+
+/** "31 min · top 5 km/h · top 3.0%" for the start screen. */
+function progSummary(steps) {
+  var sec = 0, m = 0, top = 0, grade = 0;
+  (steps || []).forEach(function (s) {
+    sec += s.sec || 0; m += s.m || 0;
+    top = Math.max(top, s.kph || 0); grade = Math.max(grade, s.grade || 0);
+  });
+  var len = [];
+  if (sec > 0) len.push(Math.round(sec / 60) + ' min');
+  if (m > 0) len.push(progDist(m));
+  return len.join(' plus ') + ' · top ' + spd(top) + ' ' + spdUnit() + ' · top ' + grade.toFixed(1) + '%';
+}
+
+/* ---- the warning ----------------------------------------------------------
+   With `program_banner_every` on (the default) it shows before every session.
+   Off, it shows once per walker. Kotlin keeps no record of that and Settings
+   cannot read back a key it does not know, so "seen" lives in this page's own
+   storage, keyed by the walker's id. A Guest has no id and always sees it. The
+   safety-key line is not part of this: it shows whenever the key is out. */
+var PROG_SEEN_KEY = 'stride.programBannerSeen';
+
+function progSeenAll() {
+  try { return JSON.parse(global.localStorage.getItem(PROG_SEEN_KEY) || '{}') || {}; }
+  catch (e) { return {}; }
+}
+
+/** The stable id for a name on the profile screen, or "" for a Guest. */
+function progWalkerId(name) {
+  var l = people();
+  for (var i = 0; i < l.length; i++) if (l[i].name === name) return l[i].id || '';
+  return '';
+}
+
+function progNeedsBanner(walkerId) {
+  mi();
+  if (progCfgEvery || !walkerId) return true;
+  return !progSeenAll()[walkerId];
+}
+
+function progBannerSeen(walkerId) {
+  if (!walkerId) return;
+  var all = progSeenAll();
+  all[walkerId] = true;
+  try { global.localStorage.setItem(PROG_SEEN_KEY, JSON.stringify(all)); } catch (e) { /* no storage: it shows again, which is the safe side */ }
+}
+
+/** The key line, which never switches off. */
+function progKeyLine(keyOut) {
+  return keyOut ? 'The safety key is out. Clip it on before you begin.' : 'Clip the safety key to your clothing.';
+}
+
+/**
+ * BEGIN on the start screen. "" when the program started, else the reason in
+ * a sentence. Kotlin checks all of this again and refuses on its own; the
+ * reasons here are the ones the page can know.
+ */
+function progBegin(sel, acked, keyOut) {
+  if (!sel) return 'Pick a program first.';
+  if (keyOut) return progKeyLine(true);
+  if (!acked) return 'Read the warning and tap I UNDERSTAND first.';
+  if (!progHere()) return 'Training programs are off in Settings.';
+  var ok = false;
+  try { ok = global.Stride.chooseProgram(sel.id, sel.level, sel.week, sel.day, true); } catch (e) { ok = false; }
+  /* The bridge hands back a real boolean; anything else is a refusal too. */
+  return ok === true || ok === 'true' ? '' : 'The console did not start it. Check the safety key and the treadmill, then try again.';
+}
+
+/** adapt()'s `program`, from the snapshot fields (Session.kt). */
+function progOf(raw) {
+  return {
+    name: raw.program || '', id: raw.programId || '', level: raw.programLevel || '',
+    week: raw.programWeek || 0, day: raw.programDay || 0,
+    step: raw.programStep || 0, steps: raw.programSteps || 0,
+    kind: raw.stepKind || '', label: raw.stepLabel || '',
+    left: raw.stepLeft || 0, leftIsDistance: !!raw.stepLeftIsDistance,
+    kph: raw.stepKph || 0, grade: raw.stepGrade || 0,
+    nextKind: raw.nextStepKind || '', nextLabel: raw.nextStepLabel || '',
+    nextKph: raw.nextKph || 0, nextGrade: raw.nextGrade || 0,
+    nextIn: raw.nextIn == null ? -1 : raw.nextIn,
+    notice: !!raw.notice, scalePct: raw.scalePct == null ? 100 : raw.scalePct,
+    capKph: raw.capKph || 0, overCap: !!raw.overCap,
+    stopped: !!raw.programStopped, bannerEvery: raw.programBanner !== false
+  };
+}
+
+/* The steps of the running session, fetched once per session for the one
+   thing the snapshot does not carry: the step's heart-rate range. */
+var progStepsKey = '', progStepsNow = [];
+function progStepAt(p) {
+  var key = [p.id, p.level, p.week, p.day].join('|');
+  if (key !== progStepsKey) {
+    progStepsKey = key;
+    progStepsNow = progSession({ id: p.id, level: p.level, week: p.week, day: p.day });
+  }
+  return progStepsNow[p.step - 1] || null;
+}
+
+/**
+ * The strip during a run, as text, from adapt()'s `program`. Null when there
+ * is no program or this is not Clay. The page decides where each line goes.
+ *   title   "Work · 1:45 left"
+ *   meta    "Hill walk · 3 of 12"
+ *   max     "MAX 6 km/h", or ""; `over` when the belt is above it
+ *   next    "NEXT Rest 5 km/h · 0.0% in 0:12" while `notice`, else the plan now
+ *   chip    "90%" below 100, with RESUME PLAN offered (`resume`)
+ *   note    "program stopped" and "above the cap" lines, or ""
+ */
+function progStrip(s) {
+  var p = s && s.program;
+  if (!p || !progHere()) return null;
+  var u = ' ' + spdUnit();
+  var left = p.leftIsDistance ? progDist(p.left) : mmss(p.left);
+  var st = progStepAt(p);
+  var hr = st ? progHr(st.hrLo, st.hrHi) : '';
+  var next = !p.nextKind ? 'Last step, then the belt eases to a stop'
+    : p.notice ? 'NEXT ' + p.nextLabel + ' ' + spd(p.nextKph) + u + ' · ' + p.nextGrade.toFixed(1) + '%' +
+                 (p.nextIn >= 0 ? ' in ' + mmss(p.nextIn) : '')
+    : 'Plan ' + spd(p.kph) + u + ' · ' + p.grade.toFixed(1) + '%' + (hr ? ' · ' + hr : '') +
+      ' · then ' + p.nextLabel;
+  var note = p.stopped ? 'Program stopped. RESUME PLAN starts the belt again.'
+    : p.overCap ? 'Above the max of ' + spd(p.capKph) + u + '. The program will not pull you down.' : '';
+  return {
+    kind: p.kind, title: p.label + ' · ' + left + ' left',
+    meta: p.name + ' · ' + p.step + ' of ' + p.steps,
+    badge: 'WEEK ' + p.week + ' · DAY ' + p.day,
+    max: p.capKph > 0 ? 'MAX ' + spd(p.capKph) + u : '', over: p.overCap,
+    next: next, notice: p.notice,
+    chip: p.scalePct < 100 ? p.scalePct + '%' : '', resume: p.scalePct < 100 || p.stopped,
+    note: note, bannerEvery: p.bannerEvery
+  };
+}
+
+/** The quick pick's limits: the board's, with the program's cap as the top while one runs. */
+function progLimits(raw, lim) {
+  var cap = raw && raw.program ? raw.capKph || 0 : 0;
+  if (!(cap > 0) || cap >= lim.maxKph) return lim;
+  return { minKph: lim.minKph, maxKph: cap, minGrade: lim.minGrade, maxGrade: lim.maxGrade };
 }
 
 /* ===========================================================================
@@ -2484,6 +2760,22 @@ global.STRIDE = {
   progressPct: progressPct,   // Fork (ernie/stride), EV6
   signPairs: signPairs,       // Fork (ernie/stride), EV6
   applyUnits: applyUnits,
+  // Fork (ernie/stride), EV9: training programs, Clay only (section 6f)
+  progHere: progHere,
+  progList: progList,
+  progById: progById,
+  progSession: progSession,
+  progDays: progDays,
+  progBlurb: progBlurb,
+  progMaxText: progMaxText,
+  progRows: progRows,
+  progSummary: progSummary,
+  progWalkerId: progWalkerId,
+  progNeedsBanner: progNeedsBanner,
+  progBannerSeen: progBannerSeen,
+  progKeyLine: progKeyLine,
+  progBegin: progBegin,
+  progStrip: progStrip,
   durationLabel: durationLabel,
   fanName: fanName,
   fanLabel: fanLabel,

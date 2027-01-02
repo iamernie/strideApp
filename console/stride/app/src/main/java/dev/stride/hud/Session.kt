@@ -32,7 +32,12 @@ object Session {
     fun isMoving(v: Int) = v == WARMUP || v == ACTIVE || v == COOLDOWN
 }
 
-/** One frame of everything both the HUD and Home Assistant need. */
+/**
+ * One frame of everything both the HUD and Home Assistant need.
+ *
+ * Modified in the fork ernie/stride (Apache-2.0 §4b): (EV9) the training
+ * program fields, marked "Fork (ernie/stride)".
+ */
 data class Snapshot(
     /**
      * The pace the console is holding, km/h — the setpoint, not a measurement.
@@ -194,6 +199,43 @@ data class Snapshot(
      *  one is "the board is not answering", the other is "the board wants us to
      *  authenticate and we are doing it". */
     val boardLocked: Boolean = false,
+    // Fork (ernie/stride), EV9: the training program, when one is running (ProgramEngine).
+    // All in km/h; the page converts for display.
+    /** Program name, or empty when no program is running. */
+    val program: String = "",
+    val programId: String = "",
+    val programLevel: String = "",
+    val programWeek: Int = 0,
+    val programDay: Int = 0,
+    /** 1-based step number, and how many steps the session has. */
+    val programStep: Int = 0,
+    val programSteps: Int = 0,
+    /** "warmup" | "work" | "rest" | "cooldown". */
+    val stepKind: String = "",
+    val stepLabel: String = "",
+    /** Seconds left in the step, or metres when [stepLeftIsDistance]. */
+    val stepLeft: Double = 0.0,
+    val stepLeftIsDistance: Boolean = false,
+    /** What this step runs at now, scale and cap applied, and its grade. */
+    val stepKph: Double = 0.0,
+    val stepGrade: Double = 0.0,
+    val nextStepKind: String = "",
+    val nextStepLabel: String = "",
+    /** What the next step will run at, scale and cap applied. 0 after the last step. */
+    val nextKph: Double = 0.0,
+    val nextGrade: Double = 0.0,
+    /** Seconds to the next boundary, or -1 when unknown (a distance step with the belt still). */
+    val nextIn: Double = -1.0,
+    /** True inside the 15 seconds before a boundary. */
+    val notice: Boolean = false,
+    val scalePct: Int = 100,
+    val capKph: Double = 0.0,
+    /** The belt is above the cap (a physical key): shown in the warning colour, never pulled down. */
+    val overCap: Boolean = false,
+    /** The belt was taken below the board minimum by hand; the program waits for RESUME PLAN. */
+    val programStopped: Boolean = false,
+    /** Settings `program_banner_every`. */
+    val programBanner: Boolean = true,
 ) {
     val mode: String get() = Session.name(session)
 
@@ -298,6 +340,34 @@ data class Snapshot(
         append("\"planLoops\":$planLoops,")
         append("\"suggestPace\":${"%.1f".format(suggestPace)},")
         append("\"inclineAuto\":$inclineAuto,")
+        // Fork (ernie/stride), EV9: only while a program runs, so every other
+        // walk's payload (page and Home Assistant) stays as it was.
+        if (program.isNotEmpty()) {
+            append("\"program\":\"${esc(program)}\",")
+            append("\"programId\":\"${esc(programId)}\",")
+            append("\"programLevel\":\"${esc(programLevel)}\",")
+            append("\"programWeek\":$programWeek,")
+            append("\"programDay\":$programDay,")
+            append("\"programStep\":$programStep,")
+            append("\"programSteps\":$programSteps,")
+            append("\"stepKind\":\"${esc(stepKind)}\",")
+            append("\"stepLabel\":\"${esc(stepLabel)}\",")
+            append("\"stepLeft\":${"%.0f".format(stepLeft)},")
+            append("\"stepLeftIsDistance\":$stepLeftIsDistance,")
+            append("\"stepKph\":${"%.1f".format(stepKph)},")
+            append("\"stepGrade\":${"%.1f".format(stepGrade)},")
+            append("\"nextStepKind\":\"${esc(nextStepKind)}\",")
+            append("\"nextStepLabel\":\"${esc(nextStepLabel)}\",")
+            append("\"nextKph\":${"%.1f".format(nextKph)},")
+            append("\"nextGrade\":${"%.1f".format(nextGrade)},")
+            append("\"nextIn\":${"%.0f".format(nextIn)},")
+            append("\"notice\":$notice,")
+            append("\"scalePct\":$scalePct,")
+            append("\"capKph\":${"%.1f".format(capKph)},")
+            append("\"overCap\":$overCap,")
+            append("\"programStopped\":$programStopped,")
+            append("\"programBanner\":$programBanner,")
+        }
         append("\"mode\":\"$mode\"")
         append("}")
     }
